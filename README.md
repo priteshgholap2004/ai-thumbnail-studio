@@ -298,7 +298,7 @@ https://github.com/priteshgholap2004
 
 LinkedIn
 
-(Add LinkedIn)
+https://www.linkedin.com/in/pritesh-gholap-b8114b28b
 
 ---
 
