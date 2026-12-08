@@ -8,6 +8,7 @@ import Card from "../ui/Card";
 import Badge from "../ui/Badge";
 import Button from "../ui/Button";
 import { ErrorState } from "../shared/States";
+import { normalizeApiError } from "../../utils/errorNormalizer";
 
 const RATIO_CLASS_MAP = {
   "16:9": "aspect-video",
@@ -25,12 +26,14 @@ const PreviewPanel = () => {
     aspectRatio,
     prompt,
     generate,
+    fetchHistory,
     setPrompt,
   } = useThumbnail();
   const { user, checkAuth } = useAuth();
 
   const [open, setOpen] = useState(false);
   const [downloading, setDownloading] = useState(false);
+  const [syncingStatus, setSyncingStatus] = useState(false);
   const [failedUrl, setFailedUrl] = useState(null);
 
   const imgError = Boolean(thumbnail?.imageUrl && failedUrl === thumbnail.imageUrl);
@@ -66,6 +69,17 @@ const PreviewPanel = () => {
     }
   };
 
+  const handleCheckLatest = async () => {
+    if (syncingStatus) return;
+    try {
+      setSyncingStatus(true);
+      await Promise.allSettled([checkAuth(), fetchHistory()]);
+      toast.success("Refreshed latest credits and history.");
+    } finally {
+      setSyncingStatus(false);
+    }
+  };
+
   const handleRetry = async () => {
     if (!prompt.trim() || thumbnailLoading) return;
     if (!user || user.credits < 3) {
@@ -79,16 +93,19 @@ const PreviewPanel = () => {
       setPrompt("");
       toast.success("Thumbnail generated successfully.");
     } catch (err) {
-      if (err.response?.status === 401) {
-        toast.error("Your session has expired. Please sign in again.");
-        await checkAuth();
-        return;
+      const normalized = normalizeApiError(err);
+      if (normalized.mayHaveCompletedOnServer) {
+        await Promise.allSettled([checkAuth(), fetchHistory()]);
       }
-      toast.error(
-        err.response?.data?.message || "Failed to generate thumbnail."
-      );
     }
   };
+
+  const canRetry = Boolean(
+    error?.retryable &&
+      !error?.mayHaveCompletedOnServer &&
+      prompt.trim() &&
+      user?.credits >= 3
+  );
 
   return (
     <Card className="min-w-0 p-5">
@@ -103,7 +120,7 @@ const PreviewPanel = () => {
         <div aria-live="polite">
           {thumbnailLoading ? (
             <Badge variant="warning">Generating…</Badge>
-          ) : error && !thumbnail ? (
+          ) : error ? (
             <Badge variant="danger">Failed</Badge>
           ) : thumbnail ? (
             <Badge variant="success">Ready</Badge>
@@ -135,12 +152,27 @@ const PreviewPanel = () => {
               </p>
             </div>
           </div>
-        ) : error && !thumbnail ? (
+        ) : error ? (
           <ErrorState
-            title="Generation failed"
-            description={error}
-            onRetry={prompt.trim() && user?.credits >= 3 ? handleRetry : undefined}
+            title={error.title || "Generation failed"}
+            description={error.message}
+            actionHint={error.actionHint}
+            requestId={error.requestId}
+            onRetry={canRetry ? handleRetry : undefined}
             retryLabel="Retry generation"
+            retryDisabled={thumbnailLoading}
+            secondaryAction={
+              error.mayHaveCompletedOnServer ? (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  loading={syncingStatus}
+                  onClick={handleCheckLatest}
+                >
+                  Check history &amp; credits
+                </Button>
+              ) : null
+            }
             className="w-full max-w-md border-0 bg-transparent py-6"
           />
         ) : thumbnail ? (
@@ -183,7 +215,7 @@ const PreviewPanel = () => {
         )}
       </div>
 
-      {thumbnail && !thumbnailLoading && (
+      {thumbnail && !thumbnailLoading && !error && (
         <div className="mt-4 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-surface-subtle px-3.5 py-2.5 text-xs">
             <div className="flex flex-wrap items-center gap-2 text-muted-foreground">

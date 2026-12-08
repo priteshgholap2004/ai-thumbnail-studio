@@ -10,6 +10,7 @@ import { useThumbnail } from "../../../context/thumbnailStore";
 import { useAuth } from "../../../context/authStore";
 import { EmptyState, ErrorState, Skeleton } from "../../shared/States";
 import Button from "../../ui/Button";
+import { normalizeApiError } from "../../../utils/errorNormalizer";
 
 const HistoryGrid = ({ onEditPrompt }) => {
   const {
@@ -38,6 +39,7 @@ const HistoryGrid = ({ onEditPrompt }) => {
   const downloadImage = async (item) => {
     try {
       const response = await fetch(item.imageUrl);
+      if (!response.ok) throw new Error("Download failed");
       const blob = await response.blob();
       const blobUrl = window.URL.createObjectURL(blob);
 
@@ -55,7 +57,7 @@ const HistoryGrid = ({ onEditPrompt }) => {
       link.remove();
       window.URL.revokeObjectURL(blobUrl);
     } catch {
-      toast.error("Failed to download thumbnail.");
+      toast.error("Failed to download thumbnail image.");
     }
   };
 
@@ -75,6 +77,8 @@ const HistoryGrid = ({ onEditPrompt }) => {
   }, [fetchHistory]);
 
   const handleRegenerate = async (image) => {
+    if (thumbnailLoading) return;
+
     if (!user || user.credits < 3) {
       toast.error("You need at least 3 credits to regenerate a thumbnail.");
       return;
@@ -84,16 +88,16 @@ const HistoryGrid = ({ onEditPrompt }) => {
       setRegeneratingId(image._id);
       await regenerate(image);
       await checkAuth();
-      toast.success("Thumbnail regenerated!");
+      toast.success("Thumbnail regenerated.");
     } catch (err) {
-      if (err.response?.status === 401) {
-        toast.error("Your session has expired. Please sign in again.");
-        await checkAuth();
-        return;
-      }
-      toast.error(
-        err.response?.data?.message || "Failed to regenerate thumbnail."
+      const normalized = normalizeApiError(
+        err,
+        "Failed to regenerate thumbnail."
       );
+      if (normalized.mayHaveCompletedOnServer) {
+        await Promise.allSettled([checkAuth(), fetchHistory()]);
+      }
+      toast.error(normalized.message);
     } finally {
       setRegeneratingId(null);
     }
@@ -107,14 +111,8 @@ const HistoryGrid = ({ onEditPrompt }) => {
       setShowDeleteModal(false);
       setThumbnailToDelete(null);
     } catch (err) {
-      if (err.response?.status === 401) {
-        toast.error("Your session has expired. Please sign in again.");
-        await checkAuth();
-        return;
-      }
-      toast.error(
-        err.response?.data?.message || "Failed to delete thumbnail."
-      );
+      const normalized = normalizeApiError(err, "Failed to delete thumbnail.");
+      toast.error(normalized.message);
     }
   };
 
@@ -157,9 +155,11 @@ const HistoryGrid = ({ onEditPrompt }) => {
         </div>
       ) : historyError && history.length === 0 ? (
         <ErrorState
-          title="Could not load history"
-          description={historyError}
-          onRetry={fetchHistory}
+          title={historyError.title || "Could not load history"}
+          description={historyError.message}
+          actionHint={historyError.actionHint}
+          requestId={historyError.requestId}
+          onRetry={historyError.retryable ? fetchHistory : undefined}
         />
       ) : history.length === 0 ? (
         <EmptyState

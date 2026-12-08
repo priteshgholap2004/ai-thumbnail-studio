@@ -1,15 +1,67 @@
 import { GoogleGenAI } from "@google/genai";
+import { AppError } from "../utils/AppError.js";
+import { ERROR_CODES } from "../utils/errorCodes.js";
+import { classifyError } from "../middleware/error.middleware.js";
 
-const ai = new GoogleGenAI({
-  apiKey: process.env.GEMINI_API_KEY,
-});
+const GEMINI_MODELS = [
+  "gemini-flash-latest",
+  "gemini-2.5-flash",
+  "gemini-2.5-flash-lite",
+  "gemini-2.0-flash",
+];
 
-export const enhancePrompt = async (
-  prompt,
-  style,
-  aspectRatio
-) => {
+function getGeminiClient() {
+  if (!process.env.GEMINI_API_KEY) {
+    throw new AppError(
+      503,
+      ERROR_CODES.AI_PROVIDER_UNAVAILABLE,
+      "The AI text service is currently unavailable. Please try again later."
+    );
+  }
+  return new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
+}
 
+function isRetryableModelFailure(err) {
+  const classified = classifyError(err);
+  // Do not retry/fallback if region is unsupported or input/auth is invalid
+  return (
+    classified.code === ERROR_CODES.AI_PROVIDER_UNAVAILABLE ||
+    classified.code === ERROR_CODES.AI_QUOTA_EXCEEDED ||
+    classified.code === ERROR_CODES.AI_INVALID_RESPONSE
+  );
+}
+
+async function callGemini(contents) {
+  const ai = getGeminiClient();
+  let lastError = null;
+
+  for (const model of GEMINI_MODELS) {
+    try {
+      const response = await ai.models.generateContent({
+        model,
+        contents,
+      });
+      const text = response?.text?.trim();
+      if (!text) {
+        throw new AppError(
+          502,
+          ERROR_CODES.AI_INVALID_RESPONSE,
+          "The AI service returned an empty response. Please try again."
+        );
+      }
+      return text;
+    } catch (err) {
+      lastError = err;
+      if (!isRetryableModelFailure(err)) {
+        throw classifyError(err);
+      }
+    }
+  }
+
+  throw classifyError(lastError);
+}
+
+export const enhancePrompt = async (prompt, style, aspectRatio) => {
   const instruction = `
     You are an expert YouTube thumbnail prompt engineer.
 
@@ -57,24 +109,9 @@ export const enhancePrompt = async (
     Return ONLY the final image generation prompt.
     `;
 
-  const response = await ai.models.generateContent({
-    model: "gemini-flash-latest",
-    contents: instruction,
-  });
-
-  return response.text.trim();
+  return await callGemini(instruction);
 };
 
 export const generateTitles = async (instruction) => {
-
-  const response = await ai.models.generateContent({
-
-    model: "gemini-flash-latest",
-
-    contents: instruction,
-
-  });
-
-  return response.text.trim();
-
+  return await callGemini(instruction);
 };

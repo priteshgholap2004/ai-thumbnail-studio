@@ -1,10 +1,11 @@
-import { useState, useCallback } from "react";
+import { useState, useCallback, useRef } from "react";
 import {
   generateThumbnail,
   getThumbnailHistory,
   deleteThumbnail,
 } from "../services/thumbnail.service";
 import { ThumbnailContext } from "./thumbnailStore";
+import { normalizeApiError } from "../utils/errorNormalizer";
 
 export const ThumbnailProvider = ({ children }) => {
   const [thumbnail, setThumbnail] = useState(null);
@@ -20,8 +21,15 @@ export const ThumbnailProvider = ({ children }) => {
   const [error, setError] = useState(null);
   const [editingThumbnail, setEditingThumbnail] = useState(null);
 
+  const generateInFlight = useRef(false);
+
   const generate = async (override = null) => {
+    if (generateInFlight.current) {
+      return null;
+    }
+
     try {
+      generateInFlight.current = true;
       setThumbnailLoading(true);
       setError(null);
 
@@ -37,11 +45,14 @@ export const ThumbnailProvider = ({ children }) => {
       setEditingThumbnail(null);
       return res;
     } catch (err) {
-      const message =
-        err.response?.data?.message || "Failed to generate thumbnail.";
-      setError(message);
+      const normalized = normalizeApiError(
+        err,
+        "Failed to generate thumbnail."
+      );
+      setError(normalized);
       throw err;
     } finally {
+      generateInFlight.current = false;
       setThumbnailLoading(false);
     }
   };
@@ -62,7 +73,7 @@ export const ThumbnailProvider = ({ children }) => {
       setHistory(res.data || []);
     } catch (err) {
       setHistoryError(
-        err.response?.data?.message || "Failed to load thumbnail history."
+        normalizeApiError(err, "Failed to load thumbnail history.")
       );
     } finally {
       setHistoryLoading(false);
@@ -76,6 +87,8 @@ export const ThumbnailProvider = ({ children }) => {
       setThumbnail(null);
     }
   };
+
+  const clearError = useCallback(() => setError(null), []);
 
   return (
     <ThumbnailContext.Provider
@@ -96,6 +109,7 @@ export const ThumbnailProvider = ({ children }) => {
         setAspectRatio,
         thumbnailLoading,
         error,
+        clearError,
         generate,
         regenerate,
         fetchHistory,

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import toast from "react-hot-toast";
 import {
   getProfile,
   loginUser,
@@ -6,6 +7,7 @@ import {
   registerUser,
 } from "../services/auth.service";
 import { AuthContext } from "./authStore";
+import { AUTH_EXPIRED_EVENT } from "../api/axios";
 
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
@@ -49,6 +51,24 @@ export const AuthProvider = ({ children }) => {
     };
   }, []);
 
+  useEffect(() => {
+    const handleAuthExpired = () => {
+      setUser((prev) => {
+        if (prev) {
+          toast.error("Your session has expired. Please sign in again.", {
+            id: "session-expired",
+          });
+        }
+        return null;
+      });
+    };
+
+    window.addEventListener(AUTH_EXPIRED_EVENT, handleAuthExpired);
+    return () => {
+      window.removeEventListener(AUTH_EXPIRED_EVENT, handleAuthExpired);
+    };
+  }, []);
+
   const login = async (data) => {
     const res = await loginUser(data);
     await checkAuth();
@@ -62,8 +82,11 @@ export const AuthProvider = ({ children }) => {
   };
 
   const logout = async () => {
-    await logoutUser();
-    setUser(null);
+    try {
+      await logoutUser();
+    } finally {
+      setUser(null);
+    }
   };
 
   return (

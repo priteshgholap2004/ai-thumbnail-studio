@@ -1,134 +1,72 @@
+import asyncHandler from "../utils/asyncHandler.js";
 import {
   generateTitlesService,
   generateDescriptionService,
   generateTagsService,
   generateEnhancedPromptService,
 } from "../services/creator.service.js";
+import { AppError } from "../utils/AppError.js";
+import { ERROR_CODES } from "../utils/errorCodes.js";
 
-export const generateTitles = async (req, res, next) => {
-
-  try {
-
-    const { prompt } = req.body;
-
-    if (!prompt) {
-      return res.status(400).json({
-        success: false,
-        message: "Prompt is required.",
-      });
-    }
-
-    const titles = await generateTitlesService(prompt);
-
-    res.status(200).json({
-      success: true,
-      data: titles,
-    });
-
-  } catch (err) {
-
-    next(err);
-
+function requirePrompt(prompt) {
+  if (!prompt?.trim()) {
+    throw new AppError(
+      400,
+      ERROR_CODES.VALIDATION_ERROR,
+      "Prompt is required."
+    );
   }
-
-};
-
-export const generateDescription = async (req, res, next) => {
-
-  try {
-
-    const { prompt } = req.body;
-
-    if (!prompt) {
-
-      return res.status(400).json({
-        success: false,
-        message: "Prompt is required.",
-      });
-
-    }
-
-    const description =
-      await generateDescriptionService(prompt);
-
-    res.status(200).json({
-      success: true,
-      data: description,
-    });
-
-  } catch (err) {
-
-    next(err);
-
+  if (prompt.trim().length > 1000) {
+    throw new AppError(
+      400,
+      ERROR_CODES.VALIDATION_ERROR,
+      "Prompt must be 1000 characters or fewer."
+    );
   }
+  return prompt.trim();
+}
 
-};
+export const generateTitles = asyncHandler(async (req, res) => {
+  const prompt = requirePrompt(req.body?.prompt);
+  const titles = await generateTitlesService(prompt);
 
-export const generateTags = async (req, res, next) => {
+  return res.status(200).json({
+    success: true,
+    data: titles,
+  });
+});
 
-  try {
+export const generateDescription = asyncHandler(async (req, res) => {
+  const prompt = requirePrompt(req.body?.prompt);
+  const description = await generateDescriptionService(prompt);
 
-    const { prompt } = req.body;
+  return res.status(200).json({
+    success: true,
+    data: description,
+  });
+});
 
-    if (!prompt) {
-      return res.status(400).json({
-        success: false,
-        message: "Prompt is required.",
-      });
-    }
+export const generateTags = asyncHandler(async (req, res) => {
+  const prompt = requirePrompt(req.body?.prompt);
+  const tags = await generateTagsService(prompt);
 
-    const tags = await generateTagsService(prompt);
+  return res.status(200).json({
+    success: true,
+    data: tags,
+  });
+});
 
-    res.status(200).json({
-      success: true,
-      data: tags,
-    });
+export const generateEnhancedPrompt = asyncHandler(async (req, res) => {
+  const prompt = requirePrompt(req.body?.prompt);
+  const { style, aspectRatio } = req.body;
+  const enhanced = await generateEnhancedPromptService(
+    prompt,
+    style,
+    aspectRatio
+  );
 
-  } catch (err) {
-
-    next(err);
-
-  }
-
-};
-
-export const generateEnhancedPrompt = async (
-  req,
-  res,
-  next
-) => {
-
-  try {
-
-    const {
-      prompt,
-      style,
-      aspectRatio,
-    } = req.body;
-
-    if (!prompt) {
-      return res.status(400).json({
-        success: false,
-        message: "Prompt is required.",
-      });
-    }
-
-    const enhanced =
-      await generateEnhancedPromptService(
-        prompt,
-        style,
-        aspectRatio
-      );
-
-    res.status(200).json({
-      success: true,
-      data: enhanced,
-    });
-
-  } catch (err) {
-
-    next(err);
-
-  }
-
-};
+  return res.status(200).json({
+    success: true,
+    data: enhanced,
+  });
+});

@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { Lock, Eye, EyeOff } from "lucide-react";
 import toast from "react-hot-toast";
 import { resetPassword } from "../services/auth.service";
+import { normalizeApiError } from "../utils/errorNormalizer";
 import AuthLayout from "../components/layout/AuthLayout";
 import { Input } from "../components/ui/Input";
 import Button from "../components/ui/Button";
@@ -66,10 +67,8 @@ const ResetPassword = () => {
       toast.success(res.message);
       navigate("/login");
     } catch (error) {
-      const message =
-        error.response?.data?.message || "Failed to reset password.";
-      setFormError(message);
-      toast.error(message);
+      const normalized = normalizeApiError(error, "Failed to reset password.");
+      setFormError(normalized.message);
     } finally {
       setLoading(false);
     }

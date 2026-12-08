@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { Mail, Lock, Eye, EyeOff } from "lucide-react";
 import toast from "react-hot-toast";
 import { useAuth } from "../context/authStore";
+import { normalizeApiError } from "../utils/errorNormalizer";
 import AuthLayout from "../components/layout/AuthLayout";
 import { Input } from "../components/ui/Input";
 import Button from "../components/ui/Button";
@@ -60,10 +61,8 @@ const Login = () => {
       toast.success(response.message);
       navigate("/workspace");
     } catch (error) {
-      const message =
-        error.response?.data?.message || "Invalid email or password.";
-      setFormError(message);
-      toast.error(message);
+      const normalized = normalizeApiError(error, "Invalid email or password.");
+      setFormError(normalized.message);
     } finally {
       setLoading(false);
     }

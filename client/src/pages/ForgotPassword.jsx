@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { Mail, CheckCircle2 } from "lucide-react";
 import toast from "react-hot-toast";
 import { forgotPassword } from "../services/auth.service";
+import { normalizeApiError } from "../utils/errorNormalizer";
 import AuthLayout from "../components/layout/AuthLayout";
 import { Input } from "../components/ui/Input";
 import Button from "../components/ui/Button";
@@ -34,10 +35,8 @@ const ForgotPassword = () => {
       toast.success(res.message);
       setEmail("");
     } catch (err) {
-      const message =
-        err.response?.data?.message || "Something went wrong.";
-      setError(message);
-      toast.error(message);
+      const normalized = normalizeApiError(err, "Something went wrong.");
+      setError(normalized.message);
     } finally {
       setLoading(false);
     }

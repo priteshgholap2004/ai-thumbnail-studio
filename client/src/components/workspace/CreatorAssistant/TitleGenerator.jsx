@@ -3,35 +3,39 @@ import { Sparkles, Copy, Check } from "lucide-react";
 import toast from "react-hot-toast";
 import AssistantCard from "./AssistantCard";
 import Button from "../../ui/Button";
+import { ErrorState } from "../../shared/States";
 import { useCreator } from "../../../context/creatorStore";
 import { useThumbnail } from "../../../context/thumbnailStore";
 
 const EMPTY_PROMPT_ERROR = "Please enter a video topic or prompt first.";
 
 const TitleGenerator = () => {
-  const { titles, titlesLoading, getTitles } = useCreator();
+  const { titles, titlesLoading, titlesError, clearToolError, getTitles } =
+    useCreator();
   const { prompt } = useThumbnail();
   const [copiedIndex, setCopiedIndex] = useState(null);
-  const [localError, setLocalError] = useState("");
+  const [validationError, setValidationError] = useState("");
 
-  const visibleError =
-    prompt.trim() && localError === EMPTY_PROMPT_ERROR ? "" : localError;
+  const visibleValidationError =
+    prompt.trim() && validationError === EMPTY_PROMPT_ERROR
+      ? ""
+      : validationError;
 
   const handleGenerate = async () => {
+    if (titlesLoading) return;
+
     if (!prompt.trim()) {
-      setLocalError(EMPTY_PROMPT_ERROR);
-      toast.error(EMPTY_PROMPT_ERROR);
+      setValidationError(EMPTY_PROMPT_ERROR);
       return;
     }
 
     try {
-      setLocalError("");
-      await getTitles(prompt);
+      setValidationError("");
+      clearToolError("titles");
+      await getTitles(prompt.trim());
       toast.success("Titles generated.");
-    } catch (err) {
-      const msg = err.response?.data?.message || "Failed to generate titles.";
-      setLocalError(msg);
-      toast.error(msg);
+    } catch {
+      // Normalized error rendered inline via titlesError (no duplicate toast)
     }
   };
 
@@ -58,14 +62,27 @@ const TitleGenerator = () => {
         disabled={titlesLoading}
         className="w-full sm:w-auto"
       >
-        {!titlesLoading && <Sparkles size={16} strokeWidth={1.75} aria-hidden="true" />}
+        {!titlesLoading && (
+          <Sparkles size={16} strokeWidth={1.75} aria-hidden="true" />
+        )}
         <span>{titlesLoading ? "Generating titles..." : "Generate titles"}</span>
       </Button>
 
-      {visibleError && (
+      {visibleValidationError && (
         <p role="alert" className="mt-3 text-xs text-danger">
-          {visibleError}
+          {visibleValidationError}
         </p>
+      )}
+
+      {titlesError && !titlesLoading && (
+        <ErrorState
+          title={titlesError.title}
+          description={titlesError.message}
+          actionHint={titlesError.actionHint}
+          requestId={titlesError.requestId}
+          onRetry={titlesError.retryable && prompt.trim() ? handleGenerate : undefined}
+          className="mt-4 py-6"
+        />
       )}
 
       {titles.length > 0 && (
@@ -86,7 +103,12 @@ const TitleGenerator = () => {
                 className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--radius-sm)] border border-border bg-surface text-muted-foreground transition-colors hover:bg-surface-hover hover:text-foreground cursor-pointer"
               >
                 {copiedIndex === index ? (
-                  <Check size={14} strokeWidth={2} className="text-success" aria-hidden="true" />
+                  <Check
+                    size={14}
+                    strokeWidth={2}
+                    className="text-success"
+                    aria-hidden="true"
+                  />
                 ) : (
                   <Copy size={14} strokeWidth={1.75} aria-hidden="true" />
                 )}

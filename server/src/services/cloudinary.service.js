@@ -1,5 +1,7 @@
 import { v2 as cloudinary } from "cloudinary";
 import { Readable } from "stream";
+import { AppError } from "../utils/AppError.js";
+import { ERROR_CODES } from "../utils/errorCodes.js";
 
 cloudinary.config({
   cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
@@ -8,29 +10,41 @@ cloudinary.config({
 });
 
 export const uploadImage = async (buffer) => {
-    
-  return new Promise((resolve, reject) => {
-    const uploadStream = cloudinary.uploader.upload_stream(
-      {
-        folder: "ai-thumbnail-studio",
-      },
-      (error, result) => {
-        if (error) {
-          return reject(error);
+  try {
+    return await new Promise((resolve, reject) => {
+      const uploadStream = cloudinary.uploader.upload_stream(
+        {
+          folder: "ai-thumbnail-studio",
+        },
+        (error, result) => {
+          if (error) {
+            return reject(error);
+          }
+          resolve(result);
         }
+      );
 
-        resolve(result);
-      }
+      Readable.from(buffer).pipe(uploadStream);
+    });
+  } catch (err) {
+    throw new AppError(
+      503,
+      ERROR_CODES.STORAGE_UNAVAILABLE,
+      "Image storage is temporarily unavailable. Please try again shortly.",
+      { cause: err }
     );
-
-    Readable.from(buffer).pipe(uploadStream);
-  });
+  }
 };
 
 export const deleteImage = async (publicId) => {
-
-  const result = await cloudinary.uploader.destroy(publicId);
-
-  return result;
-
+  try {
+    return await cloudinary.uploader.destroy(publicId);
+  } catch (err) {
+    throw new AppError(
+      503,
+      ERROR_CODES.STORAGE_UNAVAILABLE,
+      "Could not remove the image from storage. Please try again.",
+      { cause: err }
+    );
+  }
 };

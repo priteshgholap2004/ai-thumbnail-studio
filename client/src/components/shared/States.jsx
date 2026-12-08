@@ -31,28 +31,59 @@ export const EmptyState = ({
 export const ErrorState = ({
   title = "Something went wrong",
   description,
+  actionHint,
+  requestId,
   onRetry,
   retryLabel = "Try again",
+  retryDisabled = false,
+  secondaryAction,
   className = "",
 }) => {
   return (
     <div
       role="alert"
-      className={`flex flex-col items-center justify-center rounded-xl border border-danger/25 bg-danger-bg/40 px-6 py-12 text-center ${className}`}
+      className={`flex flex-col items-center justify-center rounded-xl border border-danger/25 bg-danger-bg/40 px-5 py-8 text-center sm:px-6 sm:py-10 ${className}`}
     >
       <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-lg bg-danger-bg text-danger">
         <AlertCircle size={20} strokeWidth={1.75} aria-hidden="true" />
       </div>
-      <h3 className="text-base font-semibold text-foreground">{title}</h3>
+
+      <h3 className="text-sm font-semibold text-foreground sm:text-base">
+        {title}
+      </h3>
+
       {description && (
-        <p className="mt-1.5 max-w-md text-sm text-muted-foreground">
+        <p className="mt-1.5 max-w-md text-xs leading-relaxed text-muted-foreground sm:text-sm">
           {description}
         </p>
       )}
-      {onRetry && (
-        <Button variant="secondary" size="sm" onClick={onRetry} className="mt-4">
-          {retryLabel}
-        </Button>
+
+      {actionHint && (
+        <p className="mt-1 max-w-md text-xs text-subtle-foreground">
+          {actionHint}
+        </p>
+      )}
+
+      {requestId && (
+        <p className="mt-2 font-mono text-[11px] text-subtle-foreground">
+          Reference: {requestId}
+        </p>
+      )}
+
+      {(onRetry || secondaryAction) && (
+        <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+          {onRetry && (
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={retryDisabled}
+              onClick={onRetry}
+            >
+              {retryLabel}
+            </Button>
+          )}
+          {secondaryAction}
+        </div>
       )}
     </div>
   );

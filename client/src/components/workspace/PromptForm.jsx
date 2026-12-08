@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Sparkles, AlertCircle } from "lucide-react";
 import toast from "react-hot-toast";
 import { useThumbnail } from "../../context/thumbnailStore";
@@ -7,6 +7,7 @@ import TemplatesBar from "./TemplatesBar";
 import Card from "../ui/Card";
 import Button from "../ui/Button";
 import { Textarea } from "../ui/Input";
+import { normalizeApiError } from "../../utils/errorNormalizer";
 
 const STYLES = [
   "Modern Creator",
@@ -39,6 +40,8 @@ const CREDIT_COST = 3;
 const PromptForm = () => {
   const {
     generate,
+    fetchHistory,
+    clearError,
     thumbnailLoading,
     prompt,
     setPrompt,
@@ -51,6 +54,7 @@ const PromptForm = () => {
   } = useThumbnail();
 
   const { user, checkAuth } = useAuth();
+  const [promptError, setPromptError] = useState("");
   const hasEnoughCredits = Boolean(user && user.credits >= CREDIT_COST);
 
   useEffect(() => {
@@ -60,37 +64,47 @@ const PromptForm = () => {
     setAspectRatio(editingThumbnail.aspectRatio || "16:9");
   }, [editingThumbnail, setPrompt, setStyle, setAspectRatio]);
 
+  const handlePromptChange = (e) => {
+    const value = e.target.value;
+    setPrompt(value);
+    if (value.trim() && promptError) {
+      setPromptError("");
+    }
+    clearError();
+  };
+
   const handleGenerate = async (e) => {
     e.preventDefault();
 
     if (thumbnailLoading) return;
 
     if (!prompt.trim()) {
-      toast.error("Please enter a prompt.");
+      setPromptError("Please enter a prompt describing your thumbnail.");
+      return;
+    }
+
+    if (prompt.trim().length > 1000) {
+      setPromptError("Prompt must be 1000 characters or fewer.");
       return;
     }
 
     if (!hasEnoughCredits) {
-      toast.error(
-        `You need at least ${CREDIT_COST} credits to generate a thumbnail.`
-      );
       return;
     }
 
     try {
+      setPromptError("");
       await generate();
       await checkAuth();
       setPrompt("");
       toast.success("Thumbnail generated successfully.");
     } catch (error) {
-      if (error.response?.status === 401) {
-        toast.error("Your session has expired. Please sign in again.");
-        await checkAuth();
-        return;
+      const normalized = normalizeApiError(error);
+      // Sync credits/history if timeout or network drop may have completed server-side
+      if (normalized.mayHaveCompletedOnServer) {
+        await Promise.allSettled([checkAuth(), fetchHistory()]);
       }
-      toast.error(
-        error.response?.data?.message || "Failed to generate thumbnail."
-      );
+      // Inline error is rendered in PreviewPanel (no duplicate toast)
     }
   };
 
@@ -117,15 +131,22 @@ const PromptForm = () => {
         )}
       </div>
 
-      <form onSubmit={handleGenerate} className="space-y-4">
-        <TemplatesBar onSelect={setPrompt} />
+      <form onSubmit={handleGenerate} noValidate className="space-y-4">
+        <TemplatesBar
+          onSelect={(value) => {
+            setPrompt(value);
+            setPromptError("");
+            clearError();
+          }}
+        />
 
         <Textarea
           id="thumbnail-prompt"
           rows={5}
           maxLength={1000}
           value={prompt}
-          onChange={(e) => setPrompt(e.target.value)}
+          onChange={handlePromptChange}
+          error={promptError}
           label="Prompt"
           labelRight={
             <span className="text-xs tabular-nums text-subtle-foreground">

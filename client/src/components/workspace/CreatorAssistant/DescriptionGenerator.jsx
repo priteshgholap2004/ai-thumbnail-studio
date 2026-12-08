@@ -3,36 +3,44 @@ import { FileText, Copy, Check } from "lucide-react";
 import toast from "react-hot-toast";
 import AssistantCard from "./AssistantCard";
 import Button from "../../ui/Button";
+import { ErrorState } from "../../shared/States";
 import { useCreator } from "../../../context/creatorStore";
 import { useThumbnail } from "../../../context/thumbnailStore";
 
 const EMPTY_PROMPT_ERROR = "Please enter a video topic or prompt first.";
 
 const DescriptionGenerator = () => {
-  const { description, descriptionLoading, getDescription } = useCreator();
+  const {
+    description,
+    descriptionLoading,
+    descriptionError,
+    clearToolError,
+    getDescription,
+  } = useCreator();
   const { prompt } = useThumbnail();
   const [copied, setCopied] = useState(false);
-  const [localError, setLocalError] = useState("");
+  const [validationError, setValidationError] = useState("");
 
-  const visibleError =
-    prompt.trim() && localError === EMPTY_PROMPT_ERROR ? "" : localError;
+  const visibleValidationError =
+    prompt.trim() && validationError === EMPTY_PROMPT_ERROR
+      ? ""
+      : validationError;
 
   const handleGenerate = async () => {
+    if (descriptionLoading) return;
+
     if (!prompt.trim()) {
-      setLocalError(EMPTY_PROMPT_ERROR);
-      toast.error(EMPTY_PROMPT_ERROR);
+      setValidationError(EMPTY_PROMPT_ERROR);
       return;
     }
 
     try {
-      setLocalError("");
-      await getDescription(prompt);
+      setValidationError("");
+      clearToolError("description");
+      await getDescription(prompt.trim());
       toast.success("Description generated.");
-    } catch (err) {
-      const msg =
-        err.response?.data?.message || "Failed to generate description.";
-      setLocalError(msg);
-      toast.error(msg);
+    } catch {
+      // Normalized error rendered inline via descriptionError
     }
   };
 
@@ -59,7 +67,9 @@ const DescriptionGenerator = () => {
         disabled={descriptionLoading}
         className="w-full sm:w-auto"
       >
-        {!descriptionLoading && <FileText size={16} strokeWidth={1.75} aria-hidden="true" />}
+        {!descriptionLoading && (
+          <FileText size={16} strokeWidth={1.75} aria-hidden="true" />
+        )}
         <span>
           {descriptionLoading
             ? "Generating description..."
@@ -67,10 +77,25 @@ const DescriptionGenerator = () => {
         </span>
       </Button>
 
-      {visibleError && (
+      {visibleValidationError && (
         <p role="alert" className="mt-3 text-xs text-danger">
-          {visibleError}
+          {visibleValidationError}
         </p>
+      )}
+
+      {descriptionError && !descriptionLoading && (
+        <ErrorState
+          title={descriptionError.title}
+          description={descriptionError.message}
+          actionHint={descriptionError.actionHint}
+          requestId={descriptionError.requestId}
+          onRetry={
+            descriptionError.retryable && prompt.trim()
+              ? handleGenerate
+              : undefined
+          }
+          className="mt-4 py-6"
+        />
       )}
 
       {description && (
@@ -82,7 +107,12 @@ const DescriptionGenerator = () => {
           <div className="mt-4 flex justify-end">
             <Button variant="secondary" size="sm" onClick={copyDescription}>
               {copied ? (
-                <Check size={14} strokeWidth={2} className="text-success" aria-hidden="true" />
+                <Check
+                  size={14}
+                  strokeWidth={2}
+                  className="text-success"
+                  aria-hidden="true"
+                />
               ) : (
                 <Copy size={14} strokeWidth={1.75} aria-hidden="true" />
               )}

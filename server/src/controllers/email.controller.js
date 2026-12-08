@@ -1,37 +1,27 @@
+import asyncHandler from "../utils/asyncHandler.js";
 import { sendEmail } from "../services/email.service.js";
+import { AppError } from "../utils/AppError.js";
+import { ERROR_CODES } from "../utils/errorCodes.js";
 
-export const testEmail = async (req, res) => {
-    try {
-        const { email } = req.body;
+export const testEmail = asyncHandler(async (req, res) => {
+  const { email } = req.body;
 
-        if (!email) {
-            return res.status(400).json({
-                success: false,
-                message: "Email is required",
-            });
-        }
+  if (!email?.trim()) {
+    throw new AppError(400, ERROR_CODES.VALIDATION_ERROR, "Email is required");
+  }
 
-        await sendEmail({
-            to: email,
-            subject: "AI Thumbnail Studio Test Email",
-            html: `
-                <h2>🎉 Email Service Working!</h2>
-                <p>Your Resend integration is working correctly.</p>
-                <p>This email was sent from your AI Thumbnail Studio backend.</p>
-            `,
-        });
+  await sendEmail({
+    to: email.trim(),
+    subject: "AI Thumbnail Studio Test Email",
+    html: `
+      <h2>Email Service Working</h2>
+      <p>Your Resend integration is working correctly.</p>
+      <p>This email was sent from your AI Thumbnail Studio backend.</p>
+    `,
+  });
 
-        return res.status(200).json({
-            success: true,
-            message: "Email sent successfully.",
-        });
-
-    } catch (error) {
-        console.error(error);
-
-        return res.status(500).json({
-            success: false,
-            message: error.message,
-        });
-    }
-};
+  return res.status(200).json({
+    success: true,
+    message: "Email sent successfully.",
+  });
+});

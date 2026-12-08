@@ -3,6 +3,7 @@ import { Hash, Copy, Check } from "lucide-react";
 import toast from "react-hot-toast";
 import AssistantCard from "./AssistantCard";
 import Button from "../../ui/Button";
+import { ErrorState } from "../../shared/States";
 import { useThumbnail } from "../../../context/thumbnailStore";
 import { useCreator } from "../../../context/creatorStore";
 
@@ -10,28 +11,30 @@ const EMPTY_PROMPT_ERROR = "Please enter a video topic or prompt first.";
 
 const TagsGenerator = () => {
   const { prompt } = useThumbnail();
-  const { tags, tagsLoading, getTags } = useCreator();
+  const { tags, tagsLoading, tagsError, clearToolError, getTags } = useCreator();
   const [copied, setCopied] = useState(false);
-  const [localError, setLocalError] = useState("");
+  const [validationError, setValidationError] = useState("");
 
-  const visibleError =
-    prompt.trim() && localError === EMPTY_PROMPT_ERROR ? "" : localError;
+  const visibleValidationError =
+    prompt.trim() && validationError === EMPTY_PROMPT_ERROR
+      ? ""
+      : validationError;
 
   const handleGenerate = async () => {
+    if (tagsLoading) return;
+
     if (!prompt.trim()) {
-      setLocalError(EMPTY_PROMPT_ERROR);
-      toast.error(EMPTY_PROMPT_ERROR);
+      setValidationError(EMPTY_PROMPT_ERROR);
       return;
     }
 
     try {
-      setLocalError("");
-      await getTags(prompt);
+      setValidationError("");
+      clearToolError("tags");
+      await getTags(prompt.trim());
       toast.success("Tags generated.");
-    } catch (err) {
-      const msg = err.response?.data?.message || "Failed to generate tags.";
-      setLocalError(msg);
-      toast.error(msg);
+    } catch {
+      // Normalized error rendered inline via tagsError
     }
   };
 
@@ -62,10 +65,23 @@ const TagsGenerator = () => {
         <span>{tagsLoading ? "Generating tags..." : "Generate tags"}</span>
       </Button>
 
-      {visibleError && (
+      {visibleValidationError && (
         <p role="alert" className="mt-3 text-xs text-danger">
-          {visibleError}
+          {visibleValidationError}
         </p>
+      )}
+
+      {tagsError && !tagsLoading && (
+        <ErrorState
+          title={tagsError.title}
+          description={tagsError.message}
+          actionHint={tagsError.actionHint}
+          requestId={tagsError.requestId}
+          onRetry={
+            tagsError.retryable && prompt.trim() ? handleGenerate : undefined
+          }
+          className="mt-4 py-6"
+        />
       )}
 
       {tags.length > 0 && (
@@ -83,7 +99,12 @@ const TagsGenerator = () => {
 
           <Button variant="secondary" size="sm" onClick={handleCopy}>
             {copied ? (
-              <Check size={14} strokeWidth={2} className="text-success" aria-hidden="true" />
+              <Check
+                size={14}
+                strokeWidth={2}
+                className="text-success"
+                aria-hidden="true"
+              />
             ) : (
               <Copy size={14} strokeWidth={1.75} aria-hidden="true" />
             )}
