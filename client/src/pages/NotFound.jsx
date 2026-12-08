@@ -1,31 +1,50 @@
 import { Link } from "react-router-dom";
+import { ArrowLeft } from "lucide-react";
+import BrandLogo from "../components/shared/BrandLogo";
+import ThemeToggle from "../components/shared/ThemeToggle";
+import Button from "../components/ui/Button";
+import { useAuth } from "../context/authStore";
 
 const NotFound = () => {
+  const { user } = useAuth();
+
   return (
-    <main className="min-h-screen bg-slate-950 flex items-center justify-center px-6">
-      <div className="max-w-lg text-center">
+    <div className="flex min-h-screen flex-col bg-background text-foreground">
+      <header className="border-b border-border bg-background">
+        <div className="mx-auto flex h-16 max-w-[1200px] items-center justify-between px-4 sm:px-6">
+          <Link to="/" aria-label="PNG Studios home">
+            <BrandLogo />
+          </Link>
+          <ThemeToggle />
+        </div>
+      </header>
 
-        <h1 className="text-8xl font-black text-violet-500">
-          404
-        </h1>
+      <main className="flex flex-1 items-center justify-center px-4 py-16">
+        <div className="max-w-md text-center">
+          <p className="text-xs font-semibold uppercase tracking-widest text-subtle-foreground">
+            Error 404
+          </p>
+          <h1 className="mt-3 text-3xl font-semibold tracking-[-0.025em] text-foreground">
+            Page not found
+          </h1>
+          <p className="mt-2.5 text-sm leading-relaxed text-muted-foreground">
+            The page you requested does not exist or may have been moved.
+          </p>
 
-        <h2 className="mt-4 text-3xl font-bold text-white">
-          Page Not Found
-        </h2>
-
-        <p className="mt-4 text-slate-400">
-          Sorry, the page you're looking for doesn't exist or has been moved.
-        </p>
-
-        <Link
-          to="/"
-          className="mt-8 inline-flex rounded-2xl bg-gradient-to-r from-violet-600 to-purple-500 px-6 py-3 font-semibold text-white transition hover:scale-105"
-        >
-          Back to Home
-        </Link>
-
-      </div>
-    </main>
+          <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
+            <Button to={user ? "/workspace" : "/"} size="md">
+              <ArrowLeft size={16} strokeWidth={1.75} aria-hidden="true" />
+              <span>{user ? "Back to workspace" : "Back to home"}</span>
+            </Button>
+            {!user && (
+              <Button to="/login" variant="secondary" size="md">
+                Log in
+              </Button>
+            )}
+          </div>
+        </div>
+      </main>
+    </div>
   );
 };
 

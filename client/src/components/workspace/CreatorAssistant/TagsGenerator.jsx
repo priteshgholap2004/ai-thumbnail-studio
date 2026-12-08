@@ -1,82 +1,95 @@
-import { Hash, Loader2, Copy } from "lucide-react";
-import AssistantCard from "./AssistantCard";
-import { useThumbnail } from "../../../context/ThumbnailContext";
-import { useCreator } from "../../../context/CreatorContext";
+import { useState } from "react";
+import { Hash, Copy, Check } from "lucide-react";
 import toast from "react-hot-toast";
+import AssistantCard from "./AssistantCard";
+import Button from "../../ui/Button";
+import { useThumbnail } from "../../../context/thumbnailStore";
+import { useCreator } from "../../../context/creatorStore";
+
+const EMPTY_PROMPT_ERROR = "Please enter a video topic or prompt first.";
 
 const TagsGenerator = () => {
   const { prompt } = useThumbnail();
+  const { tags, tagsLoading, getTags } = useCreator();
+  const [copied, setCopied] = useState(false);
+  const [localError, setLocalError] = useState("");
 
-  const {
-    tags,
-    tagsLoading,
-    getTags,
-  } = useCreator();
+  const visibleError =
+    prompt.trim() && localError === EMPTY_PROMPT_ERROR ? "" : localError;
 
   const handleGenerate = async () => {
     if (!prompt.trim()) {
-      toast.error("Please enter a prompt first.");
+      setLocalError(EMPTY_PROMPT_ERROR);
+      toast.error(EMPTY_PROMPT_ERROR);
       return;
     }
 
     try {
+      setLocalError("");
       await getTags(prompt);
-      toast.success("Tags generated successfully!");
-    } catch (error) {
-      toast.error(
-        error.response?.data?.message ||
-          "Failed to generate tags."
-      );
+      toast.success("Tags generated.");
+    } catch (err) {
+      const msg = err.response?.data?.message || "Failed to generate tags.";
+      setLocalError(msg);
+      toast.error(msg);
     }
   };
 
-  const handleCopy = () => {
-    navigator.clipboard.writeText(tags.join(", "));
-    toast.success("Tags copied!");
+  const handleCopy = async () => {
+    try {
+      await navigator.clipboard.writeText(tags.join(", "));
+      setCopied(true);
+      toast.success("Tags copied.");
+      window.setTimeout(() => setCopied(false), 1500);
+    } catch {
+      toast.error("Could not copy to clipboard.");
+    }
   };
 
   return (
     <AssistantCard
-      icon={<Hash className="text-violet-400" />}
-      title="SEO Tags"
-      description="Generate optimized YouTube tags."
+      icon={<Hash size={17} strokeWidth={1.75} aria-hidden="true" />}
+      title="SEO tags"
+      description="Generate discoverability tags for YouTube Studio."
     >
-      <button
+      <Button
         onClick={handleGenerate}
+        loading={tagsLoading}
         disabled={tagsLoading}
-        className="mb-5 flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-violet-600 to-purple-500 py-3 font-semibold text-white hover:opacity-90 disabled:opacity-50"
+        className="w-full sm:w-auto"
       >
-        {tagsLoading ? (
-          <>
-            <Loader2 className="animate-spin" size={18} />
-            Generating...
-          </>
-        ) : (
-          "Generate Tags"
-        )}
-      </button>
+        {!tagsLoading && <Hash size={16} strokeWidth={1.75} aria-hidden="true" />}
+        <span>{tagsLoading ? "Generating tags..." : "Generate tags"}</span>
+      </Button>
+
+      {visibleError && (
+        <p role="alert" className="mt-3 text-xs text-danger">
+          {visibleError}
+        </p>
+      )}
 
       {tags.length > 0 && (
-        <>
-          <div className="mb-4 flex flex-wrap gap-2">
+        <div className="mt-5 space-y-4">
+          <div className="flex flex-wrap gap-1.5">
             {tags.map((tag, index) => (
               <span
-                key={index}
-                className="rounded-full border border-violet-500/20 bg-violet-500/10 px-3 py-1 text-sm text-violet-300"
+                key={`${index}-${tag}`}
+                className="rounded-full border border-border bg-surface-subtle px-2.5 py-1 text-xs font-medium text-foreground"
               >
                 {tag}
               </span>
             ))}
           </div>
 
-          <button
-            onClick={handleCopy}
-            className="flex items-center gap-2 rounded-xl bg-slate-700 px-4 py-2 text-white hover:bg-slate-600"
-          >
-            <Copy size={16} />
-            Copy
-          </button>
-        </>
+          <Button variant="secondary" size="sm" onClick={handleCopy}>
+            {copied ? (
+              <Check size={14} strokeWidth={2} className="text-success" aria-hidden="true" />
+            ) : (
+              <Copy size={14} strokeWidth={1.75} aria-hidden="true" />
+            )}
+            <span>{copied ? "Copied" : "Copy all tags"}</span>
+          </Button>
+        </div>
       )}
     </AssistantCard>
   );

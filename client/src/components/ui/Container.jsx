@@ -1,6 +1,6 @@
-const Container = ({ children }) => {
+const Container = ({ children, className = "" }) => {
   return (
-    <div className="mx-auto w-full max-w-7xl px-6">
+    <div className={`mx-auto w-full max-w-[1200px] px-4 sm:px-6 ${className}`}>
       {children}
     </div>
   );

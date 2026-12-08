@@ -1,154 +1,165 @@
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { Menu, X } from "lucide-react";
-import { useState } from "react";
+import BrandLogo from "./shared/BrandLogo";
+import ThemeToggle from "./shared/ThemeToggle";
+import Button from "./ui/Button";
+import { useAuth } from "../context/authStore";
+
+const navLinks = [
+  { label: "Features", href: "#features" },
+  { label: "Examples", href: "#examples" },
+  { label: "How it works", href: "#how-it-works" },
+  { label: "Roadmap", href: "#roadmap" },
+];
 
 const Navbar = () => {
   const [menuOpen, setMenuOpen] = useState(false);
+  const { user } = useAuth();
+  const menuButtonRef = useRef(null);
 
   const closeMenu = () => setMenuOpen(false);
 
+  useEffect(() => {
+    if (!menuOpen) return undefined;
+
+    const handleKeyDown = (event) => {
+      if (event.key === "Escape") {
+        setMenuOpen(false);
+        menuButtonRef.current?.focus();
+      }
+    };
+
+    const handleResize = () => {
+      if (window.innerWidth >= 768) {
+        setMenuOpen(false);
+      }
+    };
+
+    document.addEventListener("keydown", handleKeyDown);
+    window.addEventListener("resize", handleResize);
+    return () => {
+      document.removeEventListener("keydown", handleKeyDown);
+      window.removeEventListener("resize", handleResize);
+    };
+  }, [menuOpen]);
+
   return (
-    <header className="sticky top-0 z-50 border-b border-white/10 bg-slate-950/70 backdrop-blur-xl">
-      <div className="mx-auto flex max-w-7xl items-center justify-between px-6 py-4">
-
-        {/* Logo */}
-
+    <header className="sticky top-0 z-40 border-b border-border bg-background/95 backdrop-blur-sm">
+      <div className="mx-auto flex h-16 max-w-[1200px] items-center justify-between gap-4 px-4 sm:px-6">
         <Link
           to="/"
           onClick={closeMenu}
-          className="flex flex-col"
+          aria-label="PNG Studios home"
+          className="shrink-0 rounded-[var(--radius-sm)]"
         >
-          <span className="text-2xl font-black tracking-tight">
-            <span className="text-violet-500">PNG</span>
-            <span className="text-white"> Studios</span>
-          </span>
-
-          <span className="text-xs text-slate-400">
-            Create Better Content with AI
-          </span>
+          <BrandLogo />
         </Link>
 
-        {/* Desktop Navigation */}
-
-        <nav className="hidden items-center gap-10 text-sm font-medium text-slate-300 md:flex">
-
-          <a
-            href="#hero"
-            className="transition duration-200 hover:text-violet-400"
-          >
-            Home
-          </a>
-
-          <a
-            href="#why-png"
-            className="transition duration-200 hover:text-violet-400"
-          >
-            Why PNG Studios
-          </a>
-
-          <a
-            href="#how-it-works"
-            className="transition duration-200 hover:text-violet-400"
-          >
-            How It Works
-          </a>
-
-          <a
-            href="#roadmap"
-            className="transition duration-200 hover:text-violet-400"
-          >
-            Roadmap
-          </a>
-
+        <nav
+          aria-label="Primary"
+          className="hidden items-center gap-7 text-[13px] font-medium text-muted-foreground md:flex"
+        >
+          {navLinks.map((item) => (
+            <a
+              key={item.href}
+              href={item.href}
+              className="transition-colors duration-[var(--duration-fast)] hover:text-foreground"
+            >
+              {item.label}
+            </a>
+          ))}
         </nav>
 
-        {/* Desktop Buttons */}
+        <div className="hidden items-center gap-2 md:flex">
+          <ThemeToggle />
 
-        <div className="hidden items-center gap-4 md:flex">
-
-          <Link
-            to="/login"
-            className="transition duration-200 text-slate-300 hover:text-white"
-          >
-            Login
-          </Link>
-
-          <Link
-            to="/register"
-            className="rounded-xl bg-violet-600 px-5 py-3 font-semibold text-white transition duration-200 hover:bg-violet-500"
-          >
-            Launch Workspace
-          </Link>
-
+          {user ? (
+            <Button to="/workspace" size="sm">
+              Open workspace
+            </Button>
+          ) : (
+            <>
+              <Button to="/login" variant="ghost" size="sm">
+                Log in
+              </Button>
+              <Button to="/register" size="sm">
+                Open studio
+              </Button>
+            </>
+          )}
         </div>
 
-        {/* Mobile Menu Button */}
-
-        <button
-          onClick={() => setMenuOpen(!menuOpen)}
-          className="text-white md:hidden"
-        >
-          {menuOpen ? <X size={28} /> : <Menu size={28} />}
-        </button>
-
+        <div className="flex items-center gap-2 md:hidden">
+          <ThemeToggle />
+          <button
+            ref={menuButtonRef}
+            type="button"
+            onClick={() => setMenuOpen((prev) => !prev)}
+            aria-expanded={menuOpen}
+            aria-controls="mobile-public-menu"
+            aria-label={menuOpen ? "Close navigation menu" : "Open navigation menu"}
+            className="inline-flex h-10 w-10 items-center justify-center rounded-[var(--radius-md)] border border-border bg-surface text-foreground hover:bg-surface-hover cursor-pointer"
+          >
+            {menuOpen ? (
+              <X size={18} strokeWidth={1.75} aria-hidden="true" />
+            ) : (
+              <Menu size={18} strokeWidth={1.75} aria-hidden="true" />
+            )}
+          </button>
+        </div>
       </div>
 
-      {/* Mobile Menu */}
-
       {menuOpen && (
-        <div className="border-t border-white/10 bg-slate-950 md:hidden">
+        <div
+          id="mobile-public-menu"
+          className="border-t border-border bg-background md:hidden"
+        >
+          <nav
+            aria-label="Mobile primary"
+            className="mx-auto flex max-w-[1200px] flex-col gap-1 px-4 py-4"
+          >
+            {navLinks.map((item) => (
+              <a
+                key={item.href}
+                href={item.href}
+                onClick={closeMenu}
+                className="flex min-h-[44px] items-center rounded-[var(--radius-md)] px-3 text-sm font-medium text-muted-foreground transition-colors hover:bg-surface-hover hover:text-foreground"
+              >
+                {item.label}
+              </a>
+            ))}
 
-          <div className="flex flex-col gap-6 px-6 py-6">
-
-            <a
-              href="#hero"
-              onClick={closeMenu}
-            >
-              Home
-            </a>
-
-            <a
-              href="#why-png"
-              onClick={closeMenu}
-              className="transition duration-200 hover:text-violet-400"
-            >
-              Why PNG Studios
-            </a>
-
-            <a
-              href="#how-it-works"
-              onClick={closeMenu}
-              className="transition duration-200 hover:text-violet-400"
-            >
-              How It Works
-            </a>
-
-            <a
-              href="#roadmap"
-              onClick={closeMenu}
-              className="transition duration-200 hover:text-violet-400"
-            >
-              Roadmap
-            </a>
-
-            <Link
-              to="/login"
-              onClick={closeMenu}
-              className="transition duration-200 hover:text-violet-400"
-            >
-              Login
-            </Link>
-
-            <Link
-              to="/register"
-              onClick={closeMenu}
-              className="rounded-xl bg-violet-600 px-5 py-3 text-center font-semibold text-white transition duration-200 hover:bg-violet-500"
-            >
-              Launch Workspace
-            </Link>
-
-          </div>
-
+            <div className="mt-3 flex flex-col gap-2 border-t border-border pt-4">
+              {user ? (
+                <Button
+                  to="/workspace"
+                  onClick={closeMenu}
+                  className="h-11 w-full"
+                >
+                  Open workspace
+                </Button>
+              ) : (
+                <>
+                  <Button
+                    to="/login"
+                    variant="secondary"
+                    onClick={closeMenu}
+                    className="h-11 w-full"
+                  >
+                    Log in
+                  </Button>
+                  <Button
+                    to="/register"
+                    onClick={closeMenu}
+                    className="h-11 w-full"
+                  >
+                    Open studio
+                  </Button>
+                </>
+              )}
+            </div>
+          </nav>
         </div>
       )}
     </header>

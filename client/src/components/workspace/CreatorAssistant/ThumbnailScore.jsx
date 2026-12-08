@@ -4,12 +4,12 @@ import AssistantCard from "./AssistantCard";
 const ThumbnailScore = () => {
   return (
     <AssistantCard
-      icon={<Star className="text-yellow-400" />}
+      icon={<Star size={17} strokeWidth={1.75} aria-hidden="true" />}
       title="Thumbnail Score"
       description="AI quality analysis."
     >
-      <div className="rounded-xl border border-dashed border-white/10 py-8 text-center text-slate-500">
-        Coming Soon
+      <div className="rounded-lg border border-dashed border-border bg-surface-subtle py-8 text-center text-xs text-muted-foreground">
+        Not yet available
       </div>
     </AssistantCard>
   );

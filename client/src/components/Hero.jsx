@@ -1,230 +1,170 @@
-import { Link } from "react-router-dom";
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { ArrowRight, CheckCircle2, Image as ImageIcon, Sparkles } from "lucide-react";
 import heroPreviewData from "../constants/heroPreviewData";
-import { ArrowRight } from "lucide-react";
+import Button from "./ui/Button";
+import Badge from "./ui/Badge";
+import Container from "./ui/Container";
+import { useAuth } from "../context/authStore";
 
 const Hero = () => {
-  const [currentPreview, setCurrentPreview] = useState(0);
-  const [status, setStatus] = useState("Enhancing Prompt...");
+  const [selectedIndex, setSelectedIndex] = useState(0);
+  const { user } = useAuth();
+  const preview = heroPreviewData[selectedIndex];
 
-  useEffect(() => {
-    const interval = setInterval(() => {
-
-      setStatus("Enhancing Prompt...");
-
-      setTimeout(() => {
-        setStatus("Generating Image...");
-      }, 900);
-
-      setTimeout(() => {
-        setStatus("Ready");
-      }, 1800);
-
-      setTimeout(() => {
-        setCurrentPreview((prev) => (prev + 1) % heroPreviewData.length);
-      }, 2600);
-
-    }, 3500);
-
-    return () => clearInterval(interval);
-
-  }, []);
-  const preview = heroPreviewData[currentPreview];
   return (
+    <section id="hero" className="border-b border-border py-14 sm:py-20 lg:py-24">
+      <Container>
+        <div className="mx-auto max-w-3xl text-center">
+          <Badge variant="neutral" className="mb-6">
+            AI tools for YouTube creators
+          </Badge>
 
-
-    <section
-      id="hero"
-      className="relative flex min-h-[calc(100vh-80px)] items-center overflow-hidden scroll-mt-16"
-    >
-
-      {/* Background Glow */}
-      <div className="absolute left-1/2 top-0 h-[500px] w-[500px] -translate-x-1/2 rounded-full bg-violet-600/20 blur-[180px]" />
-
-
-      <div className="relative mx-auto flex max-w-7xl flex-col items-center justify-between gap-12 px-6 py-14 md:flex-row lg:gap-20">
-
-        {/* LEFT */}
-
-        <div className="flex flex-1 flex-col items-center justify-center md:items-start md:text-left text-center">
-
-          <span className="inline-flex w-fit rounded-full border border-violet-500/30 bg-violet-500/10 px-4 py-2 text-sm text-violet-300 md:self-start self-center">
-
-            PNG Studios
-
-          </span>
-
-          <h1 className="mt-8 text-4xl font-black leading-tight text-white sm:text-5xl md:text-7xl">
-
-            Create
-
-            <span className="block bg-gradient-to-r from-cyan-400 to-violet-500 bg-clip-text text-transparent">
-
-              YouTube Assets
-
-            </span>
-
-            with AI
-
+          <h1 className="text-[clamp(36px,5.5vw,64px)] leading-[1.08] font-semibold tracking-[-0.04em] text-foreground">
+            Create thumbnails that stand out.
           </h1>
 
-          <p className="mt-6 max-w-xl text-base text-slate-400 sm:text-lg">
-
-            Generate professional thumbnails using Gemini for prompt enhancement and FLUX AI for cinematic image generation.
-
+          <p className="mx-auto mt-5 max-w-2xl text-base leading-[1.6] text-muted-foreground sm:text-[18px]">
+            Generate YouTube thumbnails, titles, descriptions, and SEO tags in one
+            intelligent workspace powered by Gemini and FLUX AI.
           </p>
 
-          <div className="mt-8 flex w-full flex-col gap-4 sm:w-auto sm:flex-row md:justify-start">
-
-            <Link
-              to="/register"
-              className="w-full rounded-xl bg-violet-600 px-8 py-4 text-center font-semibold text-white transition hover:bg-violet-500 sm:w-auto"
+          <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
+            <Button
+              to={user ? "/workspace" : "/register"}
+              size="lg"
+              className="w-full sm:w-auto"
             >
-              Launch Workspace
-            </Link>
+              <span>{user ? "Open workspace" : "Open studio"}</span>
+              <ArrowRight size={16} strokeWidth={1.75} aria-hidden="true" />
+            </Button>
 
-            <button className="w-full rounded-xl border border-slate-700 px-8 py-4 font-semibold text-white transition hover:border-violet-500 sm:w-auto">
-
-              View Demo
-
-            </button>
-
+            <a
+              href="#how-it-works"
+              className="inline-flex h-11 w-full items-center justify-center rounded-[var(--radius-md)] border border-control-border bg-surface px-5 text-sm font-medium text-foreground transition-colors duration-[var(--duration-fast)] hover:bg-surface-hover sm:w-auto"
+            >
+              See how it works
+            </a>
           </div>
-
         </div>
 
-        {/* RIGHT */}
+        {/* Workspace Preview */}
+        <div className="mt-12 sm:mt-16">
+          <div className="overflow-hidden rounded-xl border border-border bg-surface">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-surface-subtle px-4 py-3 sm:px-5">
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-medium text-foreground">
+                  Workspace Preview
+                </span>
+                <span className="text-xs text-subtle-foreground" aria-hidden="true">
+                  ·
+                </span>
+                <span className="text-xs text-muted-foreground">
+                  Sample demonstration assets
+                </span>
+              </div>
 
-        <div className="mt-12 flex flex-1 justify-center lg:mt-0 lg:flex-[0.85]">
-
-          <div className="mx-auto w-full max-w-[520px] rounded-3xl border border-white/10 bg-white/5 p-4 sm:p-6 backdrop-blur-xl shadow-2xl">
-
-            <div className="mb-4 flex items-center justify-between">
-
-              <h3 className="font-semibold">
-
-                PNG Studio AI Workspace
-
-              </h3>
-
-              <span className="flex max-w-fit items-center gap-2 rounded-full bg-green-500/20 px-3 py-1 text-[11px] sm:text-xs font-medium text-green-400">
-
-                <span className="h-2 w-2 animate-pulse rounded-full bg-green-400"></span>
-
-                {status}
-
-              </span>
-
+              <div
+                role="tablist"
+                aria-label="Sample thumbnail presets"
+                className="flex flex-wrap items-center gap-1"
+              >
+                {heroPreviewData.map((item, idx) => {
+                  const active = idx === selectedIndex;
+                  return (
+                    <button
+                      key={item.prompt}
+                      id={`hero-tab-${idx}`}
+                      type="button"
+                      role="tab"
+                      aria-selected={active}
+                      aria-controls="hero-preview-panel"
+                      onClick={() => setSelectedIndex(idx)}
+                      className={`rounded-[var(--radius-sm)] px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer ${
+                        active
+                          ? "bg-surface-selected text-foreground"
+                          : "text-muted-foreground hover:bg-surface-hover hover:text-foreground"
+                      }`}
+                    >
+                      {item.style}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
 
-            <div className="space-y-3">
-
-              <div>
-
-                <label className="text-sm text-slate-400">
-
-                  Prompt
-
-                </label>
-
-                <div
-                  key={preview.prompt}
-                  className="mt-2 animate-fade rounded-xl bg-slate-900 px-4 py-3"
-                >
-                  {preview.prompt}
-                </div>
-
-              </div>
-
-              <div>
-
-                <label className="text-sm text-slate-400">
-
-                  Style
-
-                </label>
-
-                <div
-                  key={preview.style}
-                  className="mt-2 animate-fade rounded-xl bg-slate-900 px-4 py-3"
-                >
-                  {preview.style}
-                </div>
-
-              </div>
-
-              <button
-                className="
-                flex
-                w-full
-                items-center
-                justify-center
-                gap-2
-                rounded-xl
-                bg-violet-600
-                py-4
-                font-semibold
-                text-white
-                transition-all
-                duration-300
-                hover:scale-[1.02]
-                hover:bg-violet-500
-                hover:shadow-lg
-                hover:shadow-violet-500/30
-                active:scale-[0.98]
-              "
-              >
-                Generate Thumbnail
-
-                <ArrowRight size={18} />
-              </button>
-
-              <div className="overflow-hidden rounded-2xl bg-slate-900">
-
-                <div className="aspect-video overflow-hidden rounded-xl">
-
-                  <div
-                    key={currentPreview}
-                    className="animate-fade"
-                  >
-                    <img
-                      src={preview.image}
-                      alt={preview.prompt}
-                      className="mx-auto aspect-video w-full rounded-xl object-cover"
-                    />
+            <div
+              id="hero-preview-panel"
+              role="tabpanel"
+              aria-labelledby={`hero-tab-${selectedIndex}`}
+              className="grid lg:grid-cols-[320px_minmax(0,1fr)]"
+            >
+              <div className="flex flex-col justify-between border-b border-border bg-surface p-5 lg:border-b-0 lg:border-r">
+                <div className="space-y-4">
+                  <div>
+                    <span className="text-[11px] font-medium uppercase tracking-wider text-subtle-foreground">
+                      Prompt
+                    </span>
+                    <p className="mt-1.5 rounded-[var(--radius-md)] border border-border bg-surface-subtle px-3 py-2.5 text-sm text-foreground">
+                      {preview.prompt}
+                    </p>
                   </div>
 
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <span className="text-[11px] font-medium uppercase tracking-wider text-subtle-foreground">
+                        Style
+                      </span>
+                      <p className="mt-1 rounded-[var(--radius-md)] border border-border bg-surface-subtle px-3 py-2 text-xs font-medium text-foreground">
+                        {preview.style}
+                      </p>
+                    </div>
+                    <div>
+                      <span className="text-[11px] font-medium uppercase tracking-wider text-subtle-foreground">
+                        Aspect Ratio
+                      </span>
+                      <p className="mt-1 rounded-[var(--radius-md)] border border-border bg-surface-subtle px-3 py-2 text-xs font-medium tabular-nums text-foreground">
+                        16:9
+                      </p>
+                    </div>
+                  </div>
                 </div>
 
-                <div className="mt-3 flex items-center justify-between text-sm">
-
-                  <span
-                    key={preview.time}
-                    className="animate-fade text-slate-400"
-                  >
-                    Generated in {preview.time}
-                  </span>
-
-                  <span className="flex items-center gap-2 rounded-full bg-emerald-500/15 px-3 py-1 text-sm font-medium text-emerald-400">
-
-                    <span className="h-2 w-2 rounded-full bg-emerald-400"></span>
-
-                    Ready
-
-                  </span>
-
+                <div className="mt-6 border-t border-border pt-4">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="flex items-center gap-1.5 text-muted-foreground">
+                      <Sparkles size={14} strokeWidth={1.75} aria-hidden="true" />
+                      <span>Gemini + FLUX pipeline</span>
+                    </span>
+                    <Badge variant="success">
+                      <CheckCircle2 size={12} aria-hidden="true" />
+                      <span>Sample Ready</span>
+                    </Badge>
+                  </div>
                 </div>
-
               </div>
 
+              <div className="bg-surface-subtle p-4 sm:p-6">
+                <div className="overflow-hidden rounded-lg border border-border bg-surface">
+                  <img
+                    src={preview.image}
+                    alt={`Sample YouTube thumbnail: ${preview.prompt}`}
+                    width={1280}
+                    height={720}
+                    className="aspect-video w-full object-cover"
+                  />
+                </div>
+                <div className="mt-3 flex items-center justify-between text-xs text-muted-foreground">
+                  <span className="flex items-center gap-1.5">
+                    <ImageIcon size={14} strokeWidth={1.75} aria-hidden="true" />
+                    <span>Static sample output ({preview.style})</span>
+                  </span>
+                  <span>16:9 · High resolution</span>
+                </div>
+              </div>
             </div>
-
           </div>
-
         </div>
-
-      </div>
-
+      </Container>
     </section>
   );
 };

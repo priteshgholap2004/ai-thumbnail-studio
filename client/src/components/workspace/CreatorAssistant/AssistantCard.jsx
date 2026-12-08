@@ -1,35 +1,24 @@
-const AssistantCard = ({
-  icon,
-  title,
-  description,
-  children,
-}) => {
+import Card from "../../ui/Card";
+
+const AssistantCard = ({ icon, title, description, children }) => {
   return (
-    <div className="rounded-3xl border border-white/10 bg-white/5 p-6">
-
-      <div className="mb-5 flex items-center gap-3">
-
-        <div className="rounded-xl bg-violet-500/10 p-3">
-          {icon}
+    <Card className="p-5">
+      <div className="mb-4 flex items-start gap-3">
+        {icon && (
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border bg-surface-subtle text-foreground">
+            {icon}
+          </div>
+        )}
+        <div className="min-w-0">
+          <h3 className="text-base font-semibold text-foreground">{title}</h3>
+          {description && (
+            <p className="mt-0.5 text-xs text-muted-foreground">{description}</p>
+          )}
         </div>
-
-        <div>
-
-          <h3 className="font-bold text-white">
-            {title}
-          </h3>
-
-          <p className="text-sm text-slate-400">
-            {description}
-          </p>
-
-        </div>
-
       </div>
 
       {children}
-
-    </div>
+    </Card>
   );
 };
 

@@ -1,38 +1,30 @@
-const FilterBar = ({
-  styles,
-  selected,
-  onSelect,
-}) => {
+const FilterBar = ({ styles, selected, onSelect }) => {
+  const options = ["All", ...styles];
+
   return (
-    <div className="mt-4 flex flex-wrap gap-2">
-
-      <button
-        onClick={() => onSelect("All")}
-        className={`rounded-full px-4 py-2 text-sm transition ${
-          selected === "All"
-            ? "bg-violet-600 text-white"
-            : "bg-white/5 text-slate-300 hover:bg-white/10"
-        }`}
-      >
-        All
-      </button>
-
-      {styles.map((style) => (
-
-        <button
-          key={style}
-          onClick={() => onSelect(style)}
-          className={`rounded-full px-4 py-2 text-sm transition ${
-            selected === style
-              ? "bg-violet-600 text-white"
-              : "bg-white/5 text-slate-300 hover:bg-white/10"
-          }`}
-        >
-          {style}
-        </button>
-
-      ))}
-
+    <div
+      role="group"
+      aria-label="Filter thumbnails by style"
+      className="flex flex-wrap gap-1.5"
+    >
+      {options.map((style) => {
+        const active = selected === style;
+        return (
+          <button
+            key={style}
+            type="button"
+            onClick={() => onSelect(style)}
+            aria-pressed={active}
+            className={`rounded-[var(--radius-md)] border px-3 py-1.5 text-xs font-medium transition-colors duration-[var(--duration-fast)] cursor-pointer ${
+              active
+                ? "border-foreground bg-primary text-primary-foreground"
+                : "border-border bg-surface text-muted-foreground hover:bg-surface-hover hover:text-foreground"
+            }`}
+          >
+            {style}
+          </button>
+        );
+      })}
     </div>
   );
 };

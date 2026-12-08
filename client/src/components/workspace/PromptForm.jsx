@@ -1,212 +1,222 @@
 import { useEffect } from "react";
-import { Sparkles, Loader2 } from "lucide-react";
-import { useThumbnail } from "../../context/ThumbnailContext";
+import { Sparkles, AlertCircle } from "lucide-react";
 import toast from "react-hot-toast";
+import { useThumbnail } from "../../context/thumbnailStore";
+import { useAuth } from "../../context/authStore";
 import TemplatesBar from "./TemplatesBar";
-import { useAuth } from "../../context/AuthContext";
+import Card from "../ui/Card";
+import Button from "../ui/Button";
+import { Textarea } from "../ui/Input";
+
+const STYLES = [
+  "Modern Creator",
+  "Cinematic",
+  "MrBeast Style",
+  "Gaming",
+  "Tech & Coding",
+  "Finance",
+  "Business",
+  "Documentary",
+  "Podcast",
+  "Luxury",
+  "Minimal",
+  "Dark Theme",
+  "Neon",
+  "Anime",
+  "Realistic",
+];
+
+const ASPECT_RATIOS = [
+  { value: "16:9", label: "16:9 — YouTube Thumbnail" },
+  { value: "9:16", label: "9:16 — Shorts / Reels" },
+  { value: "1:1", label: "1:1 — Square Post" },
+  { value: "4:5", label: "4:5 — Portrait Post" },
+  { value: "3:2", label: "3:2 — Blog Image" },
+];
+
+const CREDIT_COST = 3;
 
 const PromptForm = () => {
   const {
     generate,
     thumbnailLoading,
-
     prompt,
     setPrompt,
-
     style,
     setStyle,
-
     aspectRatio,
     setAspectRatio,
-
     editingThumbnail,
-
+    setEditingThumbnail,
   } = useThumbnail();
 
   const { user, checkAuth } = useAuth();
+  const hasEnoughCredits = Boolean(user && user.credits >= CREDIT_COST);
 
   useEffect(() => {
-
     if (!editingThumbnail) return;
+    setPrompt(editingThumbnail.originalPrompt || "");
+    setStyle(editingThumbnail.style || "Modern Creator");
+    setAspectRatio(editingThumbnail.aspectRatio || "16:9");
+  }, [editingThumbnail, setPrompt, setStyle, setAspectRatio]);
 
-    setPrompt(editingThumbnail.originalPrompt);
+  const handleGenerate = async (e) => {
+    e.preventDefault();
 
-    setStyle(editingThumbnail.style);
+    if (thumbnailLoading) return;
 
-    setAspectRatio(editingThumbnail.aspectRatio);
-
-  }, [
-    editingThumbnail,
-    setPrompt,
-    setStyle,
-    setAspectRatio,
-  ]);
-
-  const handleGenerate = async () => {
     if (!prompt.trim()) {
       toast.error("Please enter a prompt.");
       return;
     }
 
-    if (!user || user.credits < 3) {
-      toast.error("You need at least 3 credits to generate a thumbnail.");
+    if (!hasEnoughCredits) {
+      toast.error(
+        `You need at least ${CREDIT_COST} credits to generate a thumbnail.`
+      );
       return;
     }
 
     try {
       await generate();
-
       await checkAuth();
-
       setPrompt("");
-
-      toast.success("Thumbnail generated successfully!");
-
+      toast.success("Thumbnail generated successfully.");
     } catch (error) {
+      if (error.response?.status === 401) {
+        toast.error("Your session has expired. Please sign in again.");
+        await checkAuth();
+        return;
+      }
       toast.error(
-        error.response?.data?.message ||
-        "Failed to generate thumbnail."
+        error.response?.data?.message || "Failed to generate thumbnail."
       );
     }
   };
 
   return (
-    <div className="min-w-0 rounded-2xl border border-white/10 bg-white/5 p-4 md:rounded-3xl md:p-5">
-
-      <div className="mb-4">
-
-        <div className="inline-flex items-center rounded-full border border-violet-500/20 bg-violet-500/10 px-3 py-1 text-xs font-medium text-violet-300">
-          AI Workspace
+    <Card className="min-w-0 p-5">
+      <div className="mb-4 flex items-center justify-between gap-2">
+        <div>
+          <h2 className="text-base font-semibold text-foreground">
+            Configuration
+          </h2>
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            Describe your scene, choose a style, and select an aspect ratio.
+          </p>
         </div>
 
-        <h2 className="mt-3 text-3xl font-black text-white">
-          Create Thumbnail
-        </h2>
-
-        <p className="mt-1 text-sm text-slate-400">
-          Describe your idea and let AI generate a professional YouTube thumbnail.
-        </p>
-
+        {editingThumbnail && (
+          <button
+            type="button"
+            onClick={() => setEditingThumbnail(null)}
+            className="text-xs font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline cursor-pointer"
+          >
+            Clear edit
+          </button>
+        )}
       </div>
 
-      <div className="space-y-3">
+      <form onSubmit={handleGenerate} className="space-y-4">
+        <TemplatesBar onSelect={setPrompt} />
 
-        <div>
+        <Textarea
+          id="thumbnail-prompt"
+          rows={5}
+          maxLength={1000}
+          value={prompt}
+          onChange={(e) => setPrompt(e.target.value)}
+          label="Prompt"
+          labelRight={
+            <span className="text-xs tabular-nums text-subtle-foreground">
+              {prompt.length} / 1000
+            </span>
+          }
+          placeholder="Example: Developer at dual-monitor desk reacting to a live production deploy, crisp studio lighting"
+          helper="More specific subject, lighting, and composition details produce stronger results."
+        />
 
-          <div className="mb-4">
-
-            <TemplatesBar onSelect={setPrompt} />
-
-            <div className="mt-3 flex items-center justify-between">
-
-              <label className="text-sm font-medium text-slate-300">
-                Prompt
-              </label>
-
-              <span className="text-xs text-slate-500">
-                {prompt.length} / 1000
-              </span>
-
-            </div>
-
-          </div>
-
-          <textarea
-            rows={4}
-            value={prompt}
-            onChange={(e) => setPrompt(e.target.value)}
-            placeholder="Example: MrBeast shocked face holding ₹1 Crore with dramatic lighting..."
-            className="w-full resize-none rounded-2xl border border-white/10 bg-slate-900/80 p-4 text-white placeholder:text-slate-500 outline-none transition-all duration-300 focus:border-violet-500 focus:ring-4 focus:ring-violet-500/10"
-          />
-
-          <p className="mt-2 text-xs text-slate-500">
-            💡 The more detailed your prompt, the better your thumbnail.
-          </p>
-
-        </div>
-
-        <button
-          onClick={handleGenerate}
-          disabled={thumbnailLoading || !user || user.credits < 3}
-          className="flex w-full min-w-0 items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-violet-600 to-purple-500 px-6 py-3.5 font-semibold text-white transition hover:scale-[1.02] disabled:cursor-not-allowed disabled:from-slate-700 disabled:to-slate-700 disabled:text-slate-400 disabled:hover:scale-100"
-        >
-          {thumbnailLoading ? (
-            <>
-              <Loader2 className="animate-spin" size={20} />
-              Generating...
-            </>
-          ) : user?.credits < 3 ? (
-            <>
-              <Sparkles size={20} />
-              Not Enough Credits
-            </>
-          ) : (
-            <>
-              <Sparkles size={20} />
-              Generate Thumbnail
-            </>
-          )}
-        </button>
-
-        <div className="grid gap-3 md:grid-cols-2">
-
+        <div className="grid gap-3 sm:grid-cols-2">
           <div>
-
-            <label className="mb-2 block text-sm font-medium text-slate-300">
+            <label
+              htmlFor="thumbnail-style"
+              className="mb-1.5 block text-[13px] font-medium text-foreground"
+            >
               Style
             </label>
-
             <select
+              id="thumbnail-style"
               value={style}
               onChange={(e) => setStyle(e.target.value)}
-              className="w-full rounded-xl border border-white/10 bg-slate-900/80 px-4 py-2.5 text-white transition focus:border-violet-500"
+              className="h-10 w-full rounded-[var(--radius-md)] border border-control-border bg-surface px-3 text-sm text-foreground outline-none transition-colors focus:border-foreground"
             >
-              <option>Modern Creator</option>
-              <option>Cinematic</option>
-              <option>MrBeast Style</option>
-              <option>Gaming</option>
-              <option>Tech & Coding</option>
-              <option>Finance</option>
-              <option>Business</option>
-              <option>Documentary</option>
-              <option>Podcast</option>
-              <option>Luxury</option>
-              <option>Minimal</option>
-              <option>Dark Theme</option>
-              <option>Neon</option>
-              <option>Anime</option>
-              <option>Realistic</option>
+              {STYLES.map((item) => (
+                <option key={item} value={item}>
+                  {item}
+                </option>
+              ))}
             </select>
-
           </div>
 
           <div>
-
-            <label className="mb-2 block text-sm font-medium text-slate-300">
-              Aspect Ratio
-            </label>
-
-            <select
-              value={aspectRatio}
-              onChange={(e) => setAspectRatio(e.target.value.split(" ")[0])}
-              className="w-full rounded-xl border border-white/10 bg-slate-900/80 px-4 py-2.5 text-white transition focus:border-violet-500"
+            <label
+              htmlFor="thumbnail-ratio"
+              className="mb-1.5 block text-[13px] font-medium text-foreground"
             >
-              <option>16:9 — YouTube Thumbnail</option>
-              <option>9:16 — Shorts / Reels</option>
-              <option>1:1 — Instagram Post</option>
-              <option>4:5 — Instagram Portrait</option>
-              <option>3:2 — Blog Image</option>
+              Aspect ratio
+            </label>
+            <select
+              id="thumbnail-ratio"
+              value={aspectRatio}
+              onChange={(e) => setAspectRatio(e.target.value)}
+              className="h-10 w-full rounded-[var(--radius-md)] border border-control-border bg-surface px-3 text-sm text-foreground outline-none transition-colors focus:border-foreground"
+            >
+              {ASPECT_RATIOS.map((ratio) => (
+                <option key={ratio.value} value={ratio.value}>
+                  {ratio.label}
+                </option>
+              ))}
             </select>
-
           </div>
-
         </div>
 
+        {!hasEnoughCredits && user && (
+          <div
+            role="status"
+            className="flex items-start gap-2 rounded-[var(--radius-md)] border border-warning/30 bg-warning-bg px-3 py-2.5 text-xs text-warning"
+          >
+            <AlertCircle size={15} strokeWidth={1.75} className="mt-0.5 shrink-0" aria-hidden="true" />
+            <span>
+              You have {user.credits} credits remaining. Each thumbnail generation requires {CREDIT_COST} credits.
+            </span>
+          </div>
+        )}
 
+        <div className="pt-1">
+          <Button
+            type="submit"
+            loading={thumbnailLoading}
+            disabled={!hasEnoughCredits}
+            className="w-full"
+          >
+            {!thumbnailLoading && (
+              <Sparkles size={16} strokeWidth={1.75} aria-hidden="true" />
+            )}
+            <span>
+              {thumbnailLoading
+                ? "Generating thumbnail…"
+                : !hasEnoughCredits
+                ? "Not enough credits"
+                : "Generate thumbnail"}
+            </span>
+          </Button>
 
-      </div>
-
-    </div>
+          <p className="mt-2 text-center text-xs tabular-nums text-subtle-foreground">
+            Uses {CREDIT_COST} credits per generation
+          </p>
+        </div>
+      </form>
+    </Card>
   );
 };
 

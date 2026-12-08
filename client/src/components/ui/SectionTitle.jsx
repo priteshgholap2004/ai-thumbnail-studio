@@ -1,29 +1,26 @@
-const SectionTitle = ({
-  badge,
-  title,
-  description,
-}) => {
+import Badge from "./Badge";
+
+const SectionTitle = ({ badge, title, description, align = "center" }) => {
+  const alignClass =
+    align === "left" ? "text-left" : "mx-auto max-w-2xl text-center";
+
   return (
-    <div className="mx-auto max-w-3xl text-center">
+    <div className={alignClass}>
+      {badge && (
+        <Badge variant="neutral" className="mb-4 uppercase tracking-wider">
+          {badge}
+        </Badge>
+      )}
 
-      <span className="rounded-full border border-violet-500/30 bg-violet-500/10 px-4 py-2 text-sm text-violet-300">
-
-        {badge}
-
-      </span>
-
-      <h2 className="mt-6 text-4xl font-black text-white md:text-5xl">
-
+      <h2 className="text-[28px] leading-[1.15] font-semibold tracking-[-0.025em] text-foreground sm:text-[36px]">
         {title}
-
       </h2>
 
-      <p className="mt-6 text-lg text-slate-400">
-
-        {description}
-
-      </p>
-
+      {description && (
+        <p className="mt-4 text-base leading-[1.6] text-muted-foreground sm:text-[17px]">
+          {description}
+        </p>
+      )}
     </div>
   );
 };

@@ -1,60 +1,64 @@
+import { useState } from "react";
 import { AlertTriangle } from "lucide-react";
+import Dialog from "../ui/Dialog";
+import Button from "../ui/Button";
 
-const DeleteModal = ({
-  open,
-  onClose,
-  onConfirm,
-}) => {
+const DeleteModal = ({ open, onClose, onConfirm }) => {
+  const [deleting, setDeleting] = useState(false);
 
-  if (!open) return null;
+  const handleConfirm = async () => {
+    if (deleting) return;
+    try {
+      setDeleting(true);
+      await onConfirm();
+    } finally {
+      setDeleting(false);
+    }
+  };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm">
-
-      <div className="w-[90%] max-w-md rounded-3xl border border-white/10 bg-slate-900 p-6">
-
-        <div className="mb-5 flex justify-center">
-
-          <div className="rounded-full bg-red-500/20 p-4">
-
-            <AlertTriangle
-              size={34}
-              className="text-red-500"
-            />
-
-          </div>
-
+    <Dialog
+      open={open}
+      onClose={deleting ? () => {} : onClose}
+      titleId="delete-modal-title"
+      maxWidthClass="max-w-sm"
+    >
+      <div className="flex flex-col items-center text-center">
+        <div className="mb-4 flex h-11 w-11 items-center justify-center rounded-full bg-danger-bg text-danger">
+          <AlertTriangle size={20} strokeWidth={1.75} aria-hidden="true" />
         </div>
 
-        <h2 className="text-center text-2xl font-bold text-white">
-          Delete Thumbnail?
+        <h2
+          id="delete-modal-title"
+          className="text-base font-semibold text-foreground"
+        >
+          Delete thumbnail?
         </h2>
 
-        <p className="mt-3 text-center text-slate-400">
-          This action cannot be undone.
+        <p className="mt-1.5 text-sm text-muted-foreground">
+          This permanently removes the thumbnail from your history and cloud storage.
         </p>
 
-        <div className="mt-8 flex gap-3">
-
-          <button
+        <div className="mt-6 flex w-full gap-2.5">
+          <Button
+            variant="secondary"
             onClick={onClose}
-            className="flex-1 rounded-xl border border-white/10 py-3 text-white transition hover:bg-white/10"
+            disabled={deleting}
+            className="flex-1"
           >
             Cancel
-          </button>
-
-          <button
-            onClick={onConfirm}
-            className="flex-1 rounded-xl bg-red-600 py-3 font-semibold text-white transition hover:bg-red-500"
+          </Button>
+          <Button
+            variant="solidDestructive"
+            loading={deleting}
+            onClick={handleConfirm}
+            className="flex-1"
           >
-            Delete
-          </button>
-
+            {deleting ? "Deleting…" : "Delete"}
+          </Button>
         </div>
-
       </div>
-
-    </div>
+    </Dialog>
   );
 };
 

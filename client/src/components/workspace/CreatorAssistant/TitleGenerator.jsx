@@ -1,78 +1,95 @@
-import { Sparkles, Loader2, Copy } from "lucide-react";
+import { useState } from "react";
+import { Sparkles, Copy, Check } from "lucide-react";
 import toast from "react-hot-toast";
-
 import AssistantCard from "./AssistantCard";
+import Button from "../../ui/Button";
+import { useCreator } from "../../../context/creatorStore";
+import { useThumbnail } from "../../../context/thumbnailStore";
 
-import { useCreator } from "../../../context/CreatorContext";
-import { useThumbnail } from "../../../context/ThumbnailContext";
+const EMPTY_PROMPT_ERROR = "Please enter a video topic or prompt first.";
 
 const TitleGenerator = () => {
-  const {
-  titles,
-  titlesLoading,
-  getTitles,
-} = useCreator();
-
+  const { titles, titlesLoading, getTitles } = useCreator();
   const { prompt } = useThumbnail();
+  const [copiedIndex, setCopiedIndex] = useState(null);
+  const [localError, setLocalError] = useState("");
+
+  const visibleError =
+    prompt.trim() && localError === EMPTY_PROMPT_ERROR ? "" : localError;
 
   const handleGenerate = async () => {
     if (!prompt.trim()) {
-      toast.error("Please enter a prompt first.");
+      setLocalError(EMPTY_PROMPT_ERROR);
+      toast.error(EMPTY_PROMPT_ERROR);
       return;
     }
 
     try {
+      setLocalError("");
       await getTitles(prompt);
-
-      toast.success("Titles generated successfully.");
-    } catch{
-      toast.error("Failed to generate titles.");
+      toast.success("Titles generated.");
+    } catch (err) {
+      const msg = err.response?.data?.message || "Failed to generate titles.";
+      setLocalError(msg);
+      toast.error(msg);
     }
   };
 
-  const copyTitle = (title) => {
-    navigator.clipboard.writeText(title);
-
-    toast.success("Title copied.");
+  const copyTitle = async (title, index) => {
+    try {
+      await navigator.clipboard.writeText(title);
+      setCopiedIndex(index);
+      toast.success("Title copied.");
+      window.setTimeout(() => setCopiedIndex(null), 1500);
+    } catch {
+      toast.error("Could not copy to clipboard.");
+    }
   };
 
   return (
     <AssistantCard
-      title="Suggested Titles"
-      description="Generate high CTR YouTube titles."
+      icon={<Sparkles size={17} strokeWidth={1.75} aria-hidden="true" />}
+      title="Video titles"
+      description="Generate title options tailored to your topic."
     >
-      <button
+      <Button
         onClick={handleGenerate}
+        loading={titlesLoading}
         disabled={titlesLoading}
-        className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-violet-600 to-purple-500 py-3 font-semibold text-white transition hover:scale-[1.02] disabled:opacity-50"
+        className="w-full sm:w-auto"
       >
-        {titlesLoading  ? (
-          <>
-            <Loader2 className="animate-spin" size={18} />
-            Generating...
-          </>
-        ) : (
-          <>
-            <Sparkles size={18} />
-            Generate Titles
-          </>
-        )}
-      </button>
+        {!titlesLoading && <Sparkles size={16} strokeWidth={1.75} aria-hidden="true" />}
+        <span>{titlesLoading ? "Generating titles..." : "Generate titles"}</span>
+      </Button>
+
+      {visibleError && (
+        <p role="alert" className="mt-3 text-xs text-danger">
+          {visibleError}
+        </p>
+      )}
 
       {titles.length > 0 && (
-        <div className="mt-5 space-y-3">
+        <div className="mt-5 space-y-2">
           {titles.map((title, index) => (
             <div
-              key={index}
-              className="flex items-center justify-between rounded-xl border border-white/10 bg-slate-900/60 p-3"
+              key={`${index}-${title}`}
+              className="flex items-center justify-between gap-3 rounded-[var(--radius-md)] border border-border bg-surface-subtle px-3.5 py-2.5"
             >
-              <p className="text-sm text-white">{title}</p>
+              <p className="min-w-0 flex-1 text-sm text-foreground break-words">
+                {title}
+              </p>
 
               <button
-                onClick={() => copyTitle(title)}
-                className="rounded-lg bg-slate-700 p-2 transition hover:bg-violet-600"
+                type="button"
+                onClick={() => copyTitle(title, index)}
+                aria-label={`Copy title: ${title}`}
+                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--radius-sm)] border border-border bg-surface text-muted-foreground transition-colors hover:bg-surface-hover hover:text-foreground cursor-pointer"
               >
-                <Copy size={16} className="text-white" />
+                {copiedIndex === index ? (
+                  <Check size={14} strokeWidth={2} className="text-success" aria-hidden="true" />
+                ) : (
+                  <Copy size={14} strokeWidth={1.75} aria-hidden="true" />
+                )}
               </button>
             </div>
           ))}

@@ -1,129 +1,119 @@
-import { Link } from "react-router-dom";
 import { useState } from "react";
-import { Mail } from "lucide-react";
-import { forgotPassword } from "../services/auth.service";
+import { Link } from "react-router-dom";
+import { Mail, CheckCircle2 } from "lucide-react";
 import toast from "react-hot-toast";
+import { forgotPassword } from "../services/auth.service";
+import AuthLayout from "../components/layout/AuthLayout";
+import { Input } from "../components/ui/Input";
+import Button from "../components/ui/Button";
 
 const ForgotPassword = () => {
+  const [email, setEmail] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const [confirmation, setConfirmation] = useState("");
 
-    const [email, setEmail] = useState("");
-    const [loading, setLoading] = useState(false);
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    const trimmedEmail = email.trim();
 
-    const handleSubmit = async (e) => {
+    if (!trimmedEmail) {
+      setError("Email is required");
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
+      setError("Enter a valid email address");
+      return;
+    }
 
-        e.preventDefault();
+    try {
+      setLoading(true);
+      setError("");
+      const res = await forgotPassword(trimmedEmail);
+      setConfirmation(res.message);
+      toast.success(res.message);
+      setEmail("");
+    } catch (err) {
+      const message =
+        err.response?.data?.message || "Something went wrong.";
+      setError(message);
+      toast.error(message);
+    } finally {
+      setLoading(false);
+    }
+  };
 
-        try {
+  return (
+    <AuthLayout
+      title="Reset your password"
+      subtitle="Enter your registered email to receive a reset link."
+      backTo="/login"
+      backLabel="Back to login"
+      showShowcase={false}
+    >
+      {confirmation ? (
+        <div className="space-y-5">
+          <div
+            role="status"
+            aria-live="polite"
+            className="flex items-start gap-3 rounded-[var(--radius-md)] border border-success/25 bg-success-bg p-3.5 text-sm text-success"
+          >
+            <CheckCircle2
+              size={18}
+              strokeWidth={1.75}
+              className="mt-0.5 shrink-0"
+              aria-hidden="true"
+            />
+            <p className="leading-relaxed">{confirmation}</p>
+          </div>
 
-            setLoading(true);
+          <div className="flex flex-col gap-2">
+            <Button to="/login" className="w-full">
+              Return to sign in
+            </Button>
+            <Button
+              variant="ghost"
+              onClick={() => setConfirmation("")}
+              className="w-full"
+            >
+              Try another email
+            </Button>
+          </div>
+        </div>
+      ) : (
+        <form onSubmit={handleSubmit} noValidate className="space-y-4">
+          <Input
+            label="Email"
+            type="email"
+            name="email"
+            autoComplete="email"
+            value={email}
+            onChange={(e) => {
+              setEmail(e.target.value);
+              setError("");
+            }}
+            placeholder="you@example.com"
+            error={error}
+            leftIcon={<Mail size={16} strokeWidth={1.75} />}
+          />
 
-            const res = await forgotPassword(email);
+          <Button type="submit" loading={loading} className="w-full">
+            {loading ? "Sending reset link..." : "Send reset link"}
+          </Button>
+        </form>
+      )}
 
-            toast.success(res.message);
-
-            setEmail("");
-
-        } catch (error) {
-
-            toast.error(
-                error.response?.data?.message ||
-                "Something went wrong."
-            );
-
-        } finally {
-
-            setLoading(false);
-
-        }
-    };
-
-    return (
-        <main className="min-h-screen bg-slate-950">
-
-            <div className="mx-auto flex min-h-screen max-w-7xl items-center justify-center px-6 py-8">
-
-                <div className="w-full max-w-[430px] rounded-3xl border border-white/10 bg-white/5 px-8 py-6 shadow-2xl backdrop-blur-xl">
-
-                    <Link
-                        to="/login"
-                        className="mb-4 inline-flex items-center gap-2 text-sm text-slate-400 hover:text-violet-400"
-                    >
-                        ← Back to Login
-                    </Link>
-
-                    <div className="mb-6 text-center">
-
-                        <h1 className="text-3xl font-black">
-
-                            <span className="text-violet-500">
-                                PNG
-                            </span>{" "}
-
-                            <span className="text-white">
-                                Studios
-                            </span>
-
-                        </h1>
-
-                        <p className="mt-2 text-sm text-slate-400">
-
-                            Enter your registered email.
-
-                        </p>
-
-                    </div>
-
-                    <form
-                        onSubmit={handleSubmit}
-                        className="space-y-5"
-                    >
-
-                        <div>
-
-                            <label className="mb-2 block text-sm text-slate-300">
-                                Email
-                            </label>
-
-                            <div className="relative">
-
-                                <Mail
-                                    size={18}
-                                    className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-500"
-                                />
-
-                                <input
-                                    type="email"
-                                    value={email}
-                                    onChange={(e) =>
-                                        setEmail(e.target.value)
-                                    }
-                                    placeholder="Enter your email"
-                                    className="w-full rounded-2xl border border-white/10 bg-slate-900 py-3 pl-14 pr-4 text-white outline-none focus:border-violet-500"
-                                />
-
-                            </div>
-
-                        </div>
-
-                        <button
-                            disabled={loading}
-                            className="w-full rounded-2xl bg-gradient-to-r from-violet-600 to-purple-500 py-3 font-semibold text-white hover:scale-[1.01] transition disabled:opacity-60"
-                        >
-                            {
-                                loading
-                                    ? "Sending..."
-                                    : "Send Reset Link"
-                            }
-                        </button>
-
-                    </form>
-
-                </div>
-
-            </div>
-
-        </main>
-    );
+      <p className="mt-6 border-t border-border pt-5 text-center text-xs text-muted-foreground">
+        Remembered your password?{" "}
+        <Link
+          to="/login"
+          className="font-medium text-foreground underline-offset-4 hover:underline"
+        >
+          Sign in
+        </Link>
+      </p>
+    </AuthLayout>
+  );
 };
 
 export default ForgotPassword;

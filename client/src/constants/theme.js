@@ -1,26 +1,20 @@
 export const COLORS = {
-  background: "bg-slate-950",
-
-  surface: "bg-white/5",
-
-  border: "border-white/10",
-
-  primary: "bg-violet-600",
-
-  primaryHover: "hover:bg-violet-500",
-
-  accent: "text-cyan-400",
-
-  muted: "text-slate-400",
-
-  heading: "text-white",
+  background: "bg-background",
+  surface: "bg-surface",
+  surfaceSubtle: "bg-surface-subtle",
+  border: "border-border",
+  primary: "bg-primary",
+  primaryHover: "hover:bg-primary-hover",
+  accent: "text-foreground",
+  muted: "text-muted-foreground",
+  heading: "text-foreground",
 };
 
 export const RADIUS = {
-  card: "rounded-3xl",
-  button: "rounded-xl",
+  card: "rounded-xl",
+  button: "rounded-lg",
 };
 
 export const SPACING = {
-  section: "py-28",
+  section: "py-20 md:py-24",
 };

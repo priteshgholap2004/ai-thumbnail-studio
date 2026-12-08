@@ -1,0 +1,68 @@
+import { AlertCircle } from "lucide-react";
+import Button from "../ui/Button";
+
+export const EmptyState = ({
+  icon: Icon,
+  title,
+  description,
+  action,
+  className = "",
+}) => {
+  return (
+    <div
+      className={`flex flex-col items-center justify-center rounded-xl border border-dashed border-border bg-surface px-6 py-14 text-center ${className}`}
+    >
+      {Icon && (
+        <div className="mb-4 flex h-11 w-11 items-center justify-center rounded-lg border border-border bg-surface-subtle text-muted-foreground">
+          <Icon size={22} strokeWidth={1.75} aria-hidden="true" />
+        </div>
+      )}
+      <h3 className="text-base font-semibold text-foreground">{title}</h3>
+      {description && (
+        <p className="mt-1.5 max-w-sm text-sm text-muted-foreground">
+          {description}
+        </p>
+      )}
+      {action && <div className="mt-5">{action}</div>}
+    </div>
+  );
+};
+
+export const ErrorState = ({
+  title = "Something went wrong",
+  description,
+  onRetry,
+  retryLabel = "Try again",
+  className = "",
+}) => {
+  return (
+    <div
+      role="alert"
+      className={`flex flex-col items-center justify-center rounded-xl border border-danger/25 bg-danger-bg/40 px-6 py-12 text-center ${className}`}
+    >
+      <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-lg bg-danger-bg text-danger">
+        <AlertCircle size={20} strokeWidth={1.75} aria-hidden="true" />
+      </div>
+      <h3 className="text-base font-semibold text-foreground">{title}</h3>
+      {description && (
+        <p className="mt-1.5 max-w-md text-sm text-muted-foreground">
+          {description}
+        </p>
+      )}
+      {onRetry && (
+        <Button variant="secondary" size="sm" onClick={onRetry} className="mt-4">
+          {retryLabel}
+        </Button>
+      )}
+    </div>
+  );
+};
+
+export const Skeleton = ({ className = "" }) => {
+  return (
+    <div
+      aria-hidden="true"
+      className={`animate-pulse rounded-md bg-surface-hover ${className}`}
+    />
+  );
+};

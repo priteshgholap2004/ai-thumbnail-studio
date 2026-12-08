@@ -1,20 +1,19 @@
 const Loader = () => {
   return (
-    <div className="min-h-screen flex items-center justify-center bg-slate-950">
-      <div className="flex flex-col items-center gap-5">
-
-        <div className="h-14 w-14 animate-spin rounded-full border-4 border-slate-700 border-t-violet-500"></div>
-
+    <div
+      role="status"
+      aria-live="polite"
+      className="flex min-h-screen items-center justify-center bg-background text-foreground"
+    >
+      <div className="flex flex-col items-center gap-4">
+        <div
+          aria-hidden="true"
+          className="h-9 w-9 animate-spin rounded-full border-2 border-border border-t-primary"
+        />
         <div className="text-center">
-          <h2 className="text-xl font-bold text-white">
-            PNG Studios
-          </h2>
-
-          <p className="text-sm text-slate-400">
-            Loading...
-          </p>
+          <p className="text-sm font-semibold text-foreground">PNG Studios</p>
+          <p className="mt-0.5 text-xs text-muted-foreground">Loading workspace...</p>
         </div>
-
       </div>
     </div>
   );

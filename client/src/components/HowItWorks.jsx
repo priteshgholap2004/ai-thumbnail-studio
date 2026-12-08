@@ -1,142 +1,77 @@
-import {
-  PencilLine,
-  Sparkles,
-  Image,
-  Download,
-} from "lucide-react";
-
-import FadeInSection from "../components/common/FadeInSection";
+import { PencilLine, Sparkles, Image, Download } from "lucide-react";
+import FadeInSection from "./common/FadeInSection";
+import Container from "./ui/Container";
+import SectionTitle from "./ui/SectionTitle";
+import Card from "./ui/Card";
 
 const steps = [
   {
     number: "01",
-    title: "Write Your Prompt",
+    title: "Describe your idea",
     description:
-      "Describe the thumbnail you want in simple natural language.",
+      "Write a short prompt or pick from quick creator templates, then choose a style and aspect ratio.",
     icon: PencilLine,
   },
   {
     number: "02",
-    title: "AI Prompt Intelligence",
+    title: "Enhance prompt",
     description:
-      "Gemini enhances your prompt for better image quality.",
+      "Gemini refines your concept into a structured visual prompt optimized for thumbnail clarity.",
     icon: Sparkles,
   },
   {
     number: "03",
-    title: "Generate Thumbnail",
+    title: "Generate & optimize",
     description:
-      "FLUX AI creates a professional YouTube thumbnail.",
+      "FLUX AI renders your thumbnail while Creator Assistant helps generate titles, descriptions, and tags.",
     icon: Image,
   },
   {
     number: "04",
-    title: "Save & Download",
+    title: "Download & manage",
     description:
-      "Your thumbnail is stored in Cloudinary and ready to use.",
+      "Export your image in full quality and revisit or regenerate past creations anytime from History.",
     icon: Download,
   },
 ];
 
 const HowItWorks = () => {
   return (
-    <section
-  id="how-it-works"
-  className="mx-auto max-w-7xl px-6 pt-24 pb-20"
->
-      <FadeInSection>
+    <section id="how-it-works" className="border-b border-border py-14 sm:py-20">
+      <Container>
+        <FadeInSection>
+          <SectionTitle
+            badge="How it works"
+            title="From idea to publish-ready assets"
+            description="A focused four-step workflow designed to take your video concept from prompt to finished thumbnail."
+          />
 
-        <div className="mx-auto max-w-7xl px-6">
-
-          {/* Heading */}
-
-          <div className="mx-auto max-w-3xl text-center">
-
-            <span className="rounded-full border border-violet-500/30 bg-violet-500/10 px-4 py-2 text-sm text-violet-300">
-              HOW IT WORKS
-            </span>
-
-            <h2 className="mt-4 text-4xl font-black text-white md:text-5xl">
-              Create Thumbnails in 4 Simple Steps
-            </h2>
-
-            <p className="mt-5 text-lg text-slate-400">
-              A streamlined AI workflow that transforms your idea into a
-              professional YouTube thumbnail in just a few clicks.
-            </p>
-
-          </div>
-
-          {/* Cards */}
-
-          <div className="mt-18 grid gap-6 md:grid-cols-2 xl:grid-cols-4">
-
+          <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
             {steps.map((step) => {
               const Icon = step.icon;
-
               return (
-                <div
-                  key={step.number}
-                  className="
-                    group
-                    relative
-                    min-h-[235px]
-                    rounded-3xl
-                    border
-                    border-white/10
-                    bg-white/5
-                    p-6
-                    backdrop-blur-xl
-                    transition-all
-                    duration-300
-                    hover:-translate-y-2
-                    hover:border-violet-500/30
-                    hover:bg-gradient-to-br
-                    hover:from-violet-500/10
-                    hover:to-transparent
-                    hover:shadow-2xl
-                    hover:shadow-violet-500/10
-                  "
-                >
-
-                  {/* Top */}
-
+                <Card key={step.number} className="flex flex-col p-5">
                   <div className="mb-5 flex items-center justify-between">
-
-                    <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-violet-500/10 ring-1 ring-violet-500/20 transition group-hover:bg-violet-500/20">
-
-                      <Icon
-                        size={24}
-                        className="text-violet-400"
-                      />
-
+                    <div className="flex h-10 w-10 items-center justify-center rounded-lg border border-border bg-surface-subtle text-foreground">
+                      <Icon size={18} strokeWidth={1.75} aria-hidden="true" />
                     </div>
-
-                    <span className="text-5xl font-black text-slate-800/70">
+                    <span className="text-xs font-medium tabular-nums text-subtle-foreground">
                       {step.number}
                     </span>
-
                   </div>
 
-                  {/* Content */}
-
-                  <h3 className="text-lg font-bold text-white">
+                  <h3 className="text-base font-semibold text-foreground">
                     {step.title}
                   </h3>
-
-                  <p className="mt-2 text-sm leading-6 text-slate-400">
+                  <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
                     {step.description}
                   </p>
-
-                </div>
+                </Card>
               );
             })}
-
           </div>
-
-        </div>
-
-      </FadeInSection>
+        </FadeInSection>
+      </Container>
     </section>
   );
 };

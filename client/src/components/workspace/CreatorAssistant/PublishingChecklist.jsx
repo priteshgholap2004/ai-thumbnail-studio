@@ -1,63 +1,72 @@
-import { CheckCircle2 } from "lucide-react";
-import { useThumbnail } from "../../../context/ThumbnailContext";
-import { useCreator } from "../../../context/CreatorContext";
+import { CheckCircle2, Circle } from "lucide-react";
+import { useThumbnail } from "../../../context/thumbnailStore";
+import { useCreator } from "../../../context/creatorStore";
+import Card from "../../ui/Card";
 
 const PublishingChecklist = () => {
   const { thumbnail } = useThumbnail();
-
-  const {
-    titles,
-    description,
-    tags,
-  } = useCreator();
+  const { titles, description, tags } = useCreator();
 
   const checklist = [
     {
-      label: "Thumbnail Ready",
-      completed: !!thumbnail,
+      label: "Thumbnail generated",
+      completed: Boolean(thumbnail),
     },
     {
-      label: "Title Ready",
+      label: "Title options ready",
       completed: titles.length > 0,
     },
     {
-      label: "Description Ready",
+      label: "Description ready",
       completed: description.length > 0,
     },
     {
-      label: "Tags Ready",
+      label: "SEO tags ready",
       completed: tags.length > 0,
     },
   ];
 
-  return (
-    <div className="rounded-3xl border border-white/10 bg-white/5 p-6">
-      <h3 className="mb-5 text-xl font-bold text-white">
-        Publishing Checklist
-      </h3>
+  const completedCount = checklist.filter((item) => item.completed).length;
 
-      <div className="space-y-3">
+  return (
+    <Card className="p-5">
+      <div className="mb-4 flex items-center justify-between gap-2">
+        <h3 className="text-sm font-semibold text-foreground">
+          Publishing checklist
+        </h3>
+        <span className="text-xs font-medium tabular-nums text-muted-foreground">
+          {completedCount} / {checklist.length}
+        </span>
+      </div>
+
+      <ul className="space-y-2.5">
         {checklist.map((item) => (
-          <div
+          <li
             key={item.label}
-            className={`flex items-center gap-3 ${
-              item.completed ? "text-slate-300" : "text-slate-500"
+            className={`flex items-center gap-2.5 text-[13px] ${
+              item.completed ? "font-medium text-foreground" : "text-muted-foreground"
             }`}
           >
             {item.completed ? (
               <CheckCircle2
-                className="text-green-500"
-                size={18}
+                size={16}
+                strokeWidth={1.75}
+                className="shrink-0 text-success"
+                aria-hidden="true"
               />
             ) : (
-              <span>○</span>
+              <Circle
+                size={16}
+                strokeWidth={1.75}
+                className="shrink-0 text-subtle-foreground"
+                aria-hidden="true"
+              />
             )}
-
-            {item.label}
-          </div>
+            <span>{item.label}</span>
+          </li>
         ))}
-      </div>
-    </div>
+      </ul>
+    </Card>
   );
 };
 

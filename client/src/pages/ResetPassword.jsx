@@ -1,212 +1,169 @@
-import { Link, useNavigate, useParams } from "react-router-dom";
 import { useState } from "react";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import { Lock, Eye, EyeOff } from "lucide-react";
-import { resetPassword } from "../services/auth.service";
 import toast from "react-hot-toast";
+import { resetPassword } from "../services/auth.service";
+import AuthLayout from "../components/layout/AuthLayout";
+import { Input } from "../components/ui/Input";
+import Button from "../components/ui/Button";
 
 const ResetPassword = () => {
-    const { token } = useParams();
-    const navigate = useNavigate();
+  const { token } = useParams();
+  const navigate = useNavigate();
 
-    const [formData, setFormData] = useState({
-        password: "",
-        confirmPassword: "",
-    });
+  const [formData, setFormData] = useState({
+    password: "",
+    confirmPassword: "",
+  });
 
-    const [showPassword, setShowPassword] = useState(false);
-    const [showConfirmPassword, setShowConfirmPassword] =
-        useState(false);
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [errors, setErrors] = useState({});
+  const [formError, setFormError] = useState("");
 
-    const [loading, setLoading] = useState(false);
+  const handleChange = (e) => {
+    const { name, value } = e.target;
+    setFormData((prev) => ({ ...prev, [name]: value }));
+    setErrors((prev) => ({ ...prev, [name]: "" }));
+    setFormError("");
+  };
 
-    const handleChange = (e) => {
-        setFormData((prev) => ({
-            ...prev,
-            [e.target.name]: e.target.value,
-        }));
-    };
+  const validate = () => {
+    const next = {};
+    if (!formData.password) {
+      next.password = "New password is required";
+    } else if (formData.password.length < 8) {
+      next.password = "Minimum 8 characters";
+    }
+    if (!formData.confirmPassword) {
+      next.confirmPassword = "Confirm your new password";
+    } else if (formData.password !== formData.confirmPassword) {
+      next.confirmPassword = "Passwords do not match";
+    }
+    setErrors(next);
+    return Object.keys(next).length === 0;
+  };
 
-    const handleSubmit = async (e) => {
-        e.preventDefault();
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    if (!token) {
+      setFormError("Reset token is missing from the URL.");
+      return;
+    }
+    if (!validate()) return;
 
-        if (
-            formData.password !== formData.confirmPassword
-        ) {
-            return toast.error("Passwords do not match");
-        }
+    try {
+      setLoading(true);
+      setFormError("");
 
-        try {
-            setLoading(true);
+      const res = await resetPassword(
+        token,
+        formData.password,
+        formData.confirmPassword
+      );
 
-            const res = await resetPassword(
-                token,
-                formData.password,
-                formData.confirmPassword
-            );
+      toast.success(res.message);
+      navigate("/login");
+    } catch (error) {
+      const message =
+        error.response?.data?.message || "Failed to reset password.";
+      setFormError(message);
+      toast.error(message);
+    } finally {
+      setLoading(false);
+    }
+  };
 
-            toast.success(res.message);
+  return (
+    <AuthLayout
+      title="Set new password"
+      subtitle="Choose a new password for your account."
+      backTo="/login"
+      backLabel="Back to login"
+      showShowcase={false}
+    >
+      <form onSubmit={handleSubmit} noValidate className="space-y-4">
+        {formError && (
+          <div
+            role="alert"
+            className="space-y-2 rounded-[var(--radius-md)] border border-danger/25 bg-danger-bg px-3.5 py-2.5 text-xs text-danger"
+          >
+            <p className="font-medium">{formError}</p>
+            <Link
+              to="/forgot-password"
+              className="inline-block font-medium underline underline-offset-4"
+            >
+              Request a new reset link
+            </Link>
+          </div>
+        )}
 
-            navigate("/login");
+        <Input
+          label="New password"
+          type={showPassword ? "text" : "password"}
+          name="password"
+          autoComplete="new-password"
+          value={formData.password}
+          onChange={handleChange}
+          placeholder="New password"
+          helper="Minimum 8 characters"
+          error={errors.password}
+          leftIcon={<Lock size={16} strokeWidth={1.75} />}
+          rightElement={
+            <button
+              type="button"
+              onClick={() => setShowPassword((prev) => !prev)}
+              aria-label={showPassword ? "Hide password" : "Show password"}
+              aria-pressed={showPassword}
+              className="inline-flex h-8 w-8 items-center justify-center rounded-[var(--radius-sm)] text-subtle-foreground transition-colors hover:bg-surface-hover hover:text-foreground cursor-pointer"
+            >
+              {showPassword ? (
+                <EyeOff size={16} strokeWidth={1.75} aria-hidden="true" />
+              ) : (
+                <Eye size={16} strokeWidth={1.75} aria-hidden="true" />
+              )}
+            </button>
+          }
+        />
 
-        } catch (error) {
+        <Input
+          label="Confirm password"
+          type={showConfirmPassword ? "text" : "password"}
+          name="confirmPassword"
+          autoComplete="new-password"
+          value={formData.confirmPassword}
+          onChange={handleChange}
+          placeholder="Confirm password"
+          error={errors.confirmPassword}
+          leftIcon={<Lock size={16} strokeWidth={1.75} />}
+          rightElement={
+            <button
+              type="button"
+              onClick={() => setShowConfirmPassword((prev) => !prev)}
+              aria-label={
+                showConfirmPassword
+                  ? "Hide confirm password"
+                  : "Show confirm password"
+              }
+              aria-pressed={showConfirmPassword}
+              className="inline-flex h-8 w-8 items-center justify-center rounded-[var(--radius-sm)] text-subtle-foreground transition-colors hover:bg-surface-hover hover:text-foreground cursor-pointer"
+            >
+              {showConfirmPassword ? (
+                <EyeOff size={16} strokeWidth={1.75} aria-hidden="true" />
+              ) : (
+                <Eye size={16} strokeWidth={1.75} aria-hidden="true" />
+              )}
+            </button>
+          }
+        />
 
-            toast.error(
-                error.response?.data?.message ||
-                "Failed to reset password"
-            );
-
-        } finally {
-
-            setLoading(false);
-
-        }
-    };
-
-    return (
-        <main className="min-h-screen bg-slate-950">
-
-            <div className="mx-auto flex min-h-screen max-w-7xl items-center justify-center px-6 py-8">
-
-                <div className="w-full max-w-[430px] rounded-3xl border border-white/10 bg-white/5 px-8 py-6 shadow-2xl backdrop-blur-xl">
-
-                    <Link
-                        to="/login"
-                        className="mb-4 inline-flex items-center gap-2 text-sm text-slate-400 hover:text-violet-400 transition"
-                    >
-                        ← Back to Login
-                    </Link>
-
-                    <div className="mb-6 text-center">
-
-                        <h1 className="text-3xl font-black">
-                            <span className="text-violet-500">
-                                PNG
-                            </span>{" "}
-                            <span className="text-white">
-                                Studios
-                            </span>
-                        </h1>
-
-                        <p className="mt-2 text-sm text-slate-400">
-                            Create a new password.
-                        </p>
-
-                    </div>
-
-                    <form
-                        onSubmit={handleSubmit}
-                        className="space-y-5"
-                    >
-
-                        <div>
-
-                            <label className="mb-2 block text-sm text-slate-300">
-                                New Password
-                            </label>
-
-                            <div className="relative">
-
-                                <Lock
-                                    size={18}
-                                    className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-500"
-                                />
-
-                                <input
-                                    type={
-                                        showPassword
-                                            ? "text"
-                                            : "password"
-                                    }
-                                    name="password"
-                                    value={formData.password}
-                                    onChange={handleChange}
-                                    placeholder="New password"
-                                    className="w-full rounded-2xl border border-white/10 bg-slate-900 py-3 pl-14 pr-12 text-white outline-none focus:border-violet-500"
-                                />
-
-                                <button
-                                    type="button"
-                                    onClick={() =>
-                                        setShowPassword(
-                                            !showPassword
-                                        )
-                                    }
-                                    className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-500 hover:text-violet-400"
-                                >
-                                    {showPassword ? (
-                                        <EyeOff size={18} />
-                                    ) : (
-                                        <Eye size={18} />
-                                    )}
-                                </button>
-
-                            </div>
-
-                        </div>
-
-                        <div>
-
-                            <label className="mb-2 block text-sm text-slate-300">
-                                Confirm Password
-                            </label>
-
-                            <div className="relative">
-
-                                <Lock
-                                    size={18}
-                                    className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-500"
-                                />
-
-                                <input
-                                    type={
-                                        showConfirmPassword
-                                            ? "text"
-                                            : "password"
-                                    }
-                                    name="confirmPassword"
-                                    value={formData.confirmPassword}
-                                    onChange={handleChange}
-                                    placeholder="Confirm password"
-                                    className="w-full rounded-2xl border border-white/10 bg-slate-900 py-3 pl-14 pr-12 text-white outline-none focus:border-violet-500"
-                                />
-
-                                <button
-                                    type="button"
-                                    onClick={() =>
-                                        setShowConfirmPassword(
-                                            !showConfirmPassword
-                                        )
-                                    }
-                                    className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-500 hover:text-violet-400"
-                                >
-                                    {showConfirmPassword ? (
-                                        <EyeOff size={18} />
-                                    ) : (
-                                        <Eye size={18} />
-                                    )}
-                                </button>
-
-                            </div>
-
-                        </div>
-
-                        <button
-                            disabled={loading}
-                            className="w-full rounded-2xl bg-gradient-to-r from-violet-600 to-purple-500 py-3 font-semibold text-white transition hover:scale-[1.01] disabled:opacity-60"
-                        >
-                            {loading
-                                ? "Updating..."
-                                : "Reset Password"}
-                        </button>
-
-                    </form>
-
-                </div>
-
-            </div>
-
-        </main>
-    );
+        <Button type="submit" loading={loading} className="w-full">
+          {loading ? "Updating..." : "Reset password"}
+        </Button>
+      </form>
+    </AuthLayout>
+  );
 };
 
 export default ResetPassword;

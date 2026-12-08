@@ -1,142 +1,232 @@
 import { useState } from "react";
-import {
-  Loader2,
-  Download,
-  ImageIcon,
-} from "lucide-react";
-import { useThumbnail } from "../../context/ThumbnailContext";
+import { Download, ImageIcon, Loader2, Maximize2 } from "lucide-react";
+import toast from "react-hot-toast";
+import { useThumbnail } from "../../context/thumbnailStore";
+import { useAuth } from "../../context/authStore";
 import ImageModal from "./ImageModal";
+import Card from "../ui/Card";
+import Badge from "../ui/Badge";
+import Button from "../ui/Button";
+import { ErrorState } from "../shared/States";
+
+const RATIO_CLASS_MAP = {
+  "16:9": "aspect-video",
+  "9:16": "aspect-[9/16] max-h-[420px] mx-auto",
+  "1:1": "aspect-square max-h-[420px] mx-auto",
+  "4:5": "aspect-[4/5] max-h-[420px] mx-auto",
+  "3:2": "aspect-[3/2]",
+};
 
 const PreviewPanel = () => {
-  const { thumbnail, loading } = useThumbnail();
+  const {
+    thumbnail,
+    thumbnailLoading,
+    error,
+    aspectRatio,
+    prompt,
+    generate,
+    setPrompt,
+  } = useThumbnail();
+  const { user, checkAuth } = useAuth();
 
   const [open, setOpen] = useState(false);
+  const [downloading, setDownloading] = useState(false);
+  const [failedUrl, setFailedUrl] = useState(null);
+
+  const imgError = Boolean(thumbnail?.imageUrl && failedUrl === thumbnail.imageUrl);
+  const activeRatio = thumbnail?.aspectRatio || aspectRatio || "16:9";
+  const ratioClass = RATIO_CLASS_MAP[activeRatio] || "aspect-video";
 
   const downloadImage = async () => {
-    if (!thumbnail) return;
+    if (!thumbnail || downloading) return;
 
     try {
+      setDownloading(true);
       const response = await fetch(thumbnail.imageUrl);
+      if (!response.ok) throw new Error("Download failed");
       const blob = await response.blob();
-
       const url = window.URL.createObjectURL(blob);
 
-      const filename = `PNG-Studios-${thumbnail.originalPrompt
+      const filename = `PNG-Studios-${(thumbnail.originalPrompt || "thumbnail")
         .split(" ")
         .slice(0, 5)
         .join("-")}.jpg`;
 
       const link = document.createElement("a");
-
       link.href = url;
       link.download = filename;
-
       document.body.appendChild(link);
       link.click();
-
       link.remove();
-
       window.URL.revokeObjectURL(url);
+    } catch {
+      toast.error("Could not download thumbnail image.");
+    } finally {
+      setDownloading(false);
+    }
+  };
+
+  const handleRetry = async () => {
+    if (!prompt.trim() || thumbnailLoading) return;
+    if (!user || user.credits < 3) {
+      toast.error("You need at least 3 credits to generate a thumbnail.");
+      return;
+    }
+
+    try {
+      await generate();
+      await checkAuth();
+      setPrompt("");
+      toast.success("Thumbnail generated successfully.");
     } catch (err) {
-      console.error(err);
+      if (err.response?.status === 401) {
+        toast.error("Your session has expired. Please sign in again.");
+        await checkAuth();
+        return;
+      }
+      toast.error(
+        err.response?.data?.message || "Failed to generate thumbnail."
+      );
     }
   };
 
   return (
-    <div className="rounded-3xl border border-white/10 bg-white/5 p-5">
+    <Card className="min-w-0 p-5">
+      <div className="mb-4 flex items-center justify-between gap-3">
+        <div>
+          <h2 className="text-base font-semibold text-foreground">Preview</h2>
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            Generated output renders in full colour without cropping.
+          </p>
+        </div>
 
-      <div className="mb-4 flex items-center justify-between">
-
-        <h2 className="text-xl font-bold text-white">
-          Live Preview
-        </h2>
-
-        <span
-          className={`rounded-full px-4 py-1 text-sm ${loading
-            ? "bg-yellow-500/20 text-yellow-400"
-            : "bg-emerald-500/20 text-emerald-400"
-            }`}
-        >
-          {loading ? "Generating..." : "Ready"}
-        </span>
-
+        <div aria-live="polite">
+          {thumbnailLoading ? (
+            <Badge variant="warning">Generating…</Badge>
+          ) : error && !thumbnail ? (
+            <Badge variant="danger">Failed</Badge>
+          ) : thumbnail ? (
+            <Badge variant="success">Ready</Badge>
+          ) : (
+            <Badge variant="neutral">Idle</Badge>
+          )}
+        </div>
       </div>
 
-      <div className="flex h-[260px] w-full items-center justify-center overflow-hidden rounded-2xl border border-dashed border-white/10 bg-slate-900 md:h-[340px]">
-
-        {loading ? (
-
-          <div className="flex flex-col items-center gap-4">
-
+      <div className="flex min-h-[300px] items-center justify-center rounded-lg border border-dashed border-border bg-surface-subtle p-4 sm:min-h-[360px]">
+        {thumbnailLoading ? (
+          <div
+            role="status"
+            aria-live="polite"
+            className="flex flex-col items-center gap-3 text-center"
+          >
             <Loader2
-              size={42}
-              className="animate-spin text-violet-500"
+              size={28}
+              strokeWidth={1.75}
+              className="animate-spin text-foreground"
+              aria-hidden="true"
             />
-
-            <div className="text-center">
-
-              <p className="font-medium text-white">
-                AI is generating your thumbnail
+            <div>
+              <p className="text-sm font-medium text-foreground">
+                Generating thumbnail…
               </p>
-
-              <p className="mt-2 text-sm text-slate-400">
-                This usually takes 10–20 seconds.
+              <p className="mt-1 text-xs text-muted-foreground">
+                Enhancing prompt and rendering your image.
               </p>
-
             </div>
-
           </div>
-
-        ) : thumbnail ? (
-
-          <img
-            src={thumbnail.imageUrl}
-            alt="Generated Thumbnail"
-            onClick={() => setOpen(true)}
-            className="h-full w-full cursor-zoom-in object-contain transition duration-300 hover:scale-[1.01]"
+        ) : error && !thumbnail ? (
+          <ErrorState
+            title="Generation failed"
+            description={error}
+            onRetry={prompt.trim() && user?.credits >= 3 ? handleRetry : undefined}
+            retryLabel="Retry generation"
+            className="w-full max-w-md border-0 bg-transparent py-6"
           />
-
-        ) : (
-
-          <div className="flex w-full max-w-xs flex-col items-center px-4 text-center">
-
-            <div className="mb-5 flex h-20 w-20 items-center justify-center rounded-full bg-violet-500/10">
-
-              <ImageIcon
-                size={42}
-                className="text-violet-400"
-              />
-
+        ) : thumbnail ? (
+          imgError ? (
+            <ErrorState
+              title="Image unavailable"
+              description="The generated image could not be loaded. Try downloading or regenerating."
+              className="w-full max-w-md border-0 bg-transparent py-6"
+            />
+          ) : (
+            <div className={`w-full overflow-hidden rounded-lg border border-border bg-surface ${ratioClass}`}>
+              <button
+                type="button"
+                onClick={() => setOpen(true)}
+                aria-label="Open full-size thumbnail preview"
+                className="group relative block h-full w-full cursor-zoom-in focus-visible:outline-2"
+              >
+                <img
+                  src={thumbnail.imageUrl}
+                  alt={thumbnail.originalPrompt || "Generated thumbnail"}
+                  onError={() => setFailedUrl(thumbnail.imageUrl)}
+                  className="h-full w-full object-contain"
+                />
+              </button>
             </div>
-
-            <h3 className="text-lg font-semibold text-white">
-              No Thumbnail Yet
+          )
+        ) : (
+          <div className="flex max-w-xs flex-col items-center text-center">
+            <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-lg border border-border bg-surface text-muted-foreground">
+              <ImageIcon size={22} strokeWidth={1.75} aria-hidden="true" />
+            </div>
+            <h3 className="text-sm font-semibold text-foreground">
+              No thumbnail generated yet
             </h3>
-
-            <p className="mt-2 w-full text-sm leading-6 text-slate-400">
-              Enter a prompt and click
-              <span className="font-medium text-violet-400">
-                {" "}Generate Thumbnail
-              </span>
-              {" "}to preview your AI image.
+            <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+              Enter a prompt on the left and select Generate thumbnail to preview
+              your image here.
             </p>
-
           </div>
-
         )}
-
       </div>
 
-      {thumbnail && !loading && (
+      {thumbnail && !thumbnailLoading && (
+        <div className="mt-4 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-surface-subtle px-3.5 py-2.5 text-xs">
+            <div className="flex flex-wrap items-center gap-2 text-muted-foreground">
+              <Badge variant="neutral">{thumbnail.style}</Badge>
+              <span className="tabular-nums">{thumbnail.aspectRatio}</span>
+            </div>
 
-        <button
-          onClick={downloadImage}
-          className="mt-5 flex w-full items-center justify-center gap-2 rounded-2xl bg-violet-600 py-3 font-semibold text-white transition-all duration-300 hover:scale-[1.02] hover:bg-violet-500"
-        >
-          <Download size={18} />
-          Download Thumbnail
-        </button>
+            <div className="flex items-center gap-2">
+              {!imgError && (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => setOpen(true)}
+                >
+                  <Maximize2 size={14} strokeWidth={1.75} aria-hidden="true" />
+                  <span>Expand</span>
+                </Button>
+              )}
+              <Button
+                variant="primary"
+                size="sm"
+                loading={downloading}
+                onClick={downloadImage}
+              >
+                {!downloading && (
+                  <Download size={14} strokeWidth={1.75} aria-hidden="true" />
+                )}
+                <span>{downloading ? "Downloading…" : "Download"}</span>
+              </Button>
+            </div>
+          </div>
 
+          {thumbnail.enhancedPrompt && (
+            <div className="rounded-lg border border-border bg-surface-subtle p-3.5">
+              <p className="text-[11px] font-medium uppercase tracking-wider text-subtle-foreground">
+                Enhanced prompt
+              </p>
+              <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+                {thumbnail.enhancedPrompt}
+              </p>
+            </div>
+          )}
+        </div>
       )}
 
       <ImageModal
@@ -144,8 +234,7 @@ const PreviewPanel = () => {
         open={open}
         onClose={() => setOpen(false)}
       />
-
-    </div>
+    </Card>
   );
 };
 

@@ -1,7 +1,10 @@
 import { Link } from "react-router-dom";
-import { UserCircle, Coins, LogOut } from "lucide-react";
+import { UserCircle, LogOut } from "lucide-react";
 import { useState, useRef, useEffect } from "react";
-import { useAuth } from "../../context/AuthContext";
+import { useAuth } from "../../context/authStore";
+import BrandLogo from "../shared/BrandLogo";
+import CreditIndicator from "../shared/CreditIndicator";
+import ThemeToggle from "../shared/ThemeToggle";
 
 const WorkspaceNavbar = () => {
   const { user, logout } = useAuth();
@@ -10,76 +13,69 @@ const WorkspaceNavbar = () => {
 
   useEffect(() => {
     const handleClickOutside = (event) => {
-      if (
-        menuRef.current &&
-        !menuRef.current.contains(event.target)
-      ) {
+      if (menuRef.current && !menuRef.current.contains(event.target)) {
         setShowMenu(false);
       }
     };
 
     document.addEventListener("mousedown", handleClickOutside);
-
     return () => {
       document.removeEventListener("mousedown", handleClickOutside);
     };
   }, []);
 
   return (
-    <header className="sticky top-0 z-50 border-b border-white/10 bg-slate-950/80 backdrop-blur-xl">
-      <div className="mx-auto flex h-14 md:h-16 w-full max-w-7xl items-center justify-between px-4 md:px-6">
-        <Link to="/" className="flex flex-col shrink-0">
-          <span className="text-base md:text-2xl font-black leading-none">
-            <span className="text-violet-500">PNG</span>{" "}
-            <span className="text-white">Studios</span>
-          </span>
-
-          <span className="hidden md:block text-xs text-slate-500">
-            AI Creator Platform
-          </span>
+    <header className="sticky top-0 z-40 border-b border-border bg-background/95 backdrop-blur-sm">
+      <div className="mx-auto flex h-14 w-full max-w-[1440px] items-center justify-between px-4 sm:px-6">
+        <Link to="/" aria-label="PNG Studios home">
+          <BrandLogo size="sm" />
         </Link>
 
-        <div className="flex items-center gap-2 md:gap-5">
-          <div className="flex items-center gap-2 rounded-full border border-yellow-500/20 bg-yellow-500/10 px-2 md:px-4 py-2">
-            <Coins size={18} className="text-yellow-400" />
-
-            <span className="font-semibold text-white">
-              {user ? `${user.credits} Credits` : "..."}
-            </span>
-          </div>
+        <div className="flex items-center gap-2">
+          <CreditIndicator credits={user?.credits} />
+          <ThemeToggle />
 
           <div ref={menuRef} className="relative">
             <button
-              onClick={() => setShowMenu(!showMenu)}
-              className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-2 md:px-4 py-2 transition hover:bg-white/10"
+              type="button"
+              onClick={() => setShowMenu((prev) => !prev)}
+              aria-haspopup="menu"
+              aria-expanded={showMenu}
+              className="inline-flex h-9 items-center gap-2 rounded-[var(--radius-md)] border border-border bg-surface px-2.5 text-[13px] font-medium text-foreground hover:bg-surface-hover cursor-pointer"
             >
-              <UserCircle className="text-violet-400" size={22} />
-
-              <span className="hidden md:block text-white">
-                {user?.name?.split(" ")[0]}
-              </span>
+              <UserCircle size={17} strokeWidth={1.75} className="text-muted-foreground" aria-hidden="true" />
+              <span className="hidden sm:inline">{user?.name?.split(" ")[0]}</span>
             </button>
 
             {showMenu && (
-              <div className="absolute right-0 mt-2 w-64 overflow-hidden rounded-xl border border-white/10 bg-slate-900 shadow-xl">
-                <div className="border-b border-white/10 p-4">
-                  <p className="font-semibold text-white">{user?.name}</p>
-
-                  <p className="break-all text-sm text-slate-400">
+              <div
+                role="menu"
+                className="absolute right-0 mt-2 w-60 overflow-hidden rounded-[10px] border border-border bg-surface-raised p-1 text-foreground"
+                style={{ boxShadow: "var(--shadow-popover)" }}
+              >
+                <div className="border-b border-border px-3 py-2.5">
+                  <p className="truncate text-sm font-medium text-foreground">
+                    {user?.name}
+                  </p>
+                  <p className="truncate text-xs text-muted-foreground">
                     {user?.email}
                   </p>
                 </div>
 
-                <button
-                  onClick={async () => {
-                    setShowMenu(false);
-                    await logout();
-                  }}
-                  className="flex w-full items-center gap-2 px-4 py-3 text-red-400 hover:bg-white/5"
-                >
-                  <LogOut size={18} />
-                  Logout
-                </button>
+                <div className="p-1">
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={async () => {
+                      setShowMenu(false);
+                      await logout();
+                    }}
+                    className="flex w-full items-center gap-2 rounded-[var(--radius-sm)] px-2.5 py-2 text-left text-[13px] font-medium text-danger hover:bg-danger-bg cursor-pointer"
+                  >
+                    <LogOut size={15} strokeWidth={1.75} aria-hidden="true" />
+                    <span>Log out</span>
+                  </button>
+                </div>
               </div>
             )}
           </div>

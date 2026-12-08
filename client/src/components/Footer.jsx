@@ -1,90 +1,61 @@
+import { Link } from "react-router-dom";
+import BrandLogo from "./shared/BrandLogo";
+import ThemeToggle from "./shared/ThemeToggle";
+import Container from "./ui/Container";
+import { useAuth } from "../context/authStore";
+
 const Footer = () => {
+  const { user } = useAuth();
+
   return (
-    <footer className="border-t border-white/10 bg-slate-950">
-
-      <div className="mx-auto max-w-7xl px-6 py-14">
-
-        <div className="flex flex-col items-center gap-8 text-center">
-
-          {/* Logo */}
-
+    <footer className="border-t border-border bg-background">
+      <Container className="py-10">
+        <div className="flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
           <div>
-
-            <h3 className="text-3xl font-black">
-
-              <span className="text-violet-500">PNG</span>{" "}
-
-              <span className="text-white">Studios</span>
-
-            </h3>
-
-            <p className="mt-3 max-w-md text-slate-400">
-
-              Create Better Content with AI. Generate professional YouTube
-              thumbnails and creator assets in seconds.
-
+            <Link to="/" aria-label="PNG Studios home">
+              <BrandLogo />
+            </Link>
+            <p className="mt-2 max-w-sm text-xs text-muted-foreground">
+              AI workspace for YouTube thumbnails, titles, descriptions, and SEO tags.
             </p>
-
           </div>
 
-          {/* Powered By */}
-
-          <div>
-
-            <p className="mb-4 text-xs font-semibold uppercase tracking-[0.3em] text-slate-500">
-
-              Powered By
-
-            </p>
-
-            <div className="flex flex-wrap justify-center gap-3">
-
-              {[
-                "React",
-                "Express",
-                "MongoDB",
-                "Gemini AI",
-                "FLUX AI",
-                "Cloudinary",
-              ].map((tech) => (
-                <span
-                  key={tech}
-                  className="rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm text-slate-300"
-                >
-                  {tech}
-                </span>
-              ))}
-
-            </div>
-
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-[13px] text-muted-foreground">
+            <a href="#features" className="hover:text-foreground transition-colors">
+              Features
+            </a>
+            <a href="#examples" className="hover:text-foreground transition-colors">
+              Examples
+            </a>
+            <a href="#how-it-works" className="hover:text-foreground transition-colors">
+              How it works
+            </a>
+            <a href="#roadmap" className="hover:text-foreground transition-colors">
+              Roadmap
+            </a>
+            {user ? (
+              <Link to="/workspace" className="hover:text-foreground transition-colors">
+                Workspace
+              </Link>
+            ) : (
+              <>
+                <Link to="/login" className="hover:text-foreground transition-colors">
+                  Log in
+                </Link>
+                <Link to="/register" className="hover:text-foreground transition-colors">
+                  Create account
+                </Link>
+              </>
+            )}
+            <ThemeToggle />
           </div>
-
-          {/* Divider */}
-
-          <div className="h-px w-full bg-white/10"></div>
-
-          {/* Bottom */}
-
-          <div className="flex w-full flex-col items-center justify-between gap-3 text-sm text-slate-500 md:flex-row">
-
-            <p>
-
-              © 2026 PNG Studios. All rights reserved.
-
-            </p>
-
-            <p>
-
-              Built by <span className="text-slate-300">Pritesh Gholap</span>
-
-            </p>
-
-          </div>
-
         </div>
 
-      </div>
-
+        <div className="mt-8 flex flex-col items-start justify-between gap-2 border-t border-border pt-6 text-xs text-subtle-foreground sm:flex-row sm:items-center">
+          <p>© 2026 PNG Studios. All rights reserved.</p>
+          <p>Built by Pritesh Gholap</p>
+        </div>
+      </Container>
     </footer>
   );
 };
