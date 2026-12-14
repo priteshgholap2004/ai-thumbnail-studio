@@ -3,6 +3,7 @@ import { BrowserRouter, Routes, Route } from "react-router-dom";
 import Home from "../pages/Home";
 import Login from "../pages/Login";
 import Register from "../pages/Register";
+import VerifyEmail from "../pages/VerifyEmail";
 import Workspace from "../pages/Workspace";
 import ForgotPassword from "../pages/ForgotPassword";
 import ResetPassword from "../pages/ResetPassword";
@@ -37,6 +38,15 @@ const AppRoutes = () => {
         />
 
         <Route
+          path="/verify-email"
+          element={
+            <PublicRoute>
+              <VerifyEmail />
+            </PublicRoute>
+          }
+        />
+
+        <Route
           path="/forgot-password"
           element={
             <PublicRoute>
@@ -64,7 +74,6 @@ const AppRoutes = () => {
         />
 
         <Route path="*" element={<NotFound />} />
-        
       </Routes>
     </BrowserRouter>
   );

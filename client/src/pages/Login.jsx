@@ -1,16 +1,21 @@
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Mail, Lock, Eye, EyeOff } from "lucide-react";
 import toast from "react-hot-toast";
 import { useAuth } from "../context/authStore";
-import { normalizeApiError } from "../utils/errorNormalizer";
 import AuthLayout from "../components/layout/AuthLayout";
 import { Input } from "../components/ui/Input";
 import Button from "../components/ui/Button";
+import { normalizeApiError } from "../utils/errorNormalizer";
+import {
+  maskEmailClient,
+  savePendingVerification,
+} from "../utils/verificationSession";
 
 const Login = () => {
+  const location = useLocation();
   const [formData, setFormData] = useState({
-    email: "",
+    email: location.state?.verifiedEmail || "",
     password: "",
   });
 
@@ -35,7 +40,7 @@ const Login = () => {
 
     if (!email) {
       newErrors.email = "Email is required";
-    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
       newErrors.email = "Enter a valid email address";
     }
 
@@ -49,19 +54,47 @@ const Login = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!validateForm()) return;
+    if (loading || !validateForm()) return;
+
+    const cleanEmail = formData.email.trim().toLowerCase();
 
     try {
       setLoading(true);
       setFormError("");
       const response = await login({
-        email: formData.email.trim(),
+        email: cleanEmail,
         password: formData.password,
       });
       toast.success(response.message);
       navigate("/workspace");
     } catch (error) {
       const normalized = normalizeApiError(error, "Invalid email or password.");
+
+      if (normalized.code === "EMAIL_VERIFICATION_REQUIRED") {
+        const maskedEmail =
+          normalized.details?.email || maskEmailClient(cleanEmail);
+        const resendCooldownSeconds =
+          Number(normalized.details?.retryAfterSeconds) || 60;
+
+        savePendingVerification({
+          email: cleanEmail,
+          maskedEmail,
+          resendCooldownSeconds,
+          mode: "login",
+        });
+
+        toast.success(normalized.message);
+        navigate("/verify-email", {
+          state: {
+            email: cleanEmail,
+            maskedEmail,
+            resendCooldownSeconds,
+            mode: "login",
+          },
+        });
+        return;
+      }
+
       setFormError(normalized.message);
     } finally {
       setLoading(false);

@@ -4,7 +4,7 @@ const TECHNICAL_LEAK_PATTERNS = [
   /\b(?:TypeError|ReferenceError|SyntaxError|CastError|ValidationError|MongoServerError|MongooseError)\b/,
   /\bE11000\b/,
   /\bat\s+[\w.$]+\s*\(/, // stack trace frame
-  /\b(?:GEMINI_API_KEY|HF_API_KEY|MONGODB_URI|RESEND_API_KEY|CLOUDINARY_)\b/,
+  /\b(?:GEMINI_API_KEY|HF_API_KEY|MONGODB_URI|RESEND_API_KEY|CLOUDINARY_|EMAIL_OTP_SECRET)\b/,
 ];
 
 function isTechnicalMessage(message) {
@@ -38,6 +38,43 @@ const CODE_CATALOG = {
     actionHint: "Verify your credentials or reset your password.",
     retryable: false,
   },
+  EMAIL_VERIFICATION_REQUIRED: {
+    title: "Email verification required",
+    message: "Please verify your email address before signing in.",
+    actionHint: "Enter the 6-digit code sent to your email.",
+    retryable: false,
+  },
+  EMAIL_NOT_VERIFIED: {
+    title: "Email not verified",
+    message: "Please verify your email address to access your workspace.",
+    actionHint: "Sign in to complete email verification.",
+    retryable: false,
+  },
+  INVALID_OTP: {
+    title: "Invalid verification code",
+    message: "Invalid or expired verification code.",
+    actionHint: "Check the 6-digit code or request a new one.",
+    retryable: false,
+  },
+  OTP_EXPIRED: {
+    title: "Verification code expired",
+    message: "Verification code has expired. Please request a new code.",
+    actionHint: "Use Resend code to receive a fresh 6-digit OTP.",
+    retryable: false,
+  },
+  OTP_MAX_ATTEMPTS: {
+    title: "Too many incorrect attempts",
+    message:
+      "Maximum verification attempts reached. Please request a new verification code.",
+    actionHint: "Use Resend code once the cooldown completes.",
+    retryable: false,
+  },
+  OTP_RESEND_COOLDOWN: {
+    title: "Please wait before resending",
+    message: "Please wait before requesting another verification code.",
+    actionHint: null,
+    retryable: false,
+  },
   USER_EXISTS: {
     title: "Account already exists",
     message: "An account with this email already exists.",
@@ -64,13 +101,15 @@ const CODE_CATALOG = {
   },
   RATE_LIMITED: {
     title: "Too many requests",
-    message: "You are making requests too quickly. Please wait a moment and try again.",
+    message:
+      "You are making requests too quickly. Please wait a moment and try again.",
     actionHint: "Wait a few seconds before trying again.",
     retryable: true,
   },
   AI_QUOTA_EXCEEDED: {
     title: "AI rate limit reached",
-    message: "The AI service is experiencing high demand. Please wait a moment and try again.",
+    message:
+      "The AI service is experiencing high demand. Please wait a moment and try again.",
     actionHint: "Your input has been preserved so you can retry shortly.",
     retryable: true,
   },
@@ -83,7 +122,8 @@ const CODE_CATALOG = {
   },
   AI_PROVIDER_UNAVAILABLE: {
     title: "AI service temporarily busy",
-    message: "The AI service is temporarily unavailable. Please try again in a few moments.",
+    message:
+      "The AI service is temporarily unavailable. Please try again in a few moments.",
     actionHint: "Your prompt is preserved.",
     retryable: true,
   },
@@ -107,19 +147,22 @@ const CODE_CATALOG = {
   },
   NETWORK_ERROR: {
     title: "Connection failed",
-    message: "Unable to reach the server. Check your internet connection and try again.",
+    message:
+      "Unable to reach the server. Check your internet connection and try again.",
     actionHint: "Verify your network connection.",
     retryable: true,
   },
   TIMEOUT: {
     title: "Request timed out",
     message: "The request took too long to complete. Please try again.",
-    actionHint: "If you were generating a thumbnail, check History first to see if it finished.",
+    actionHint:
+      "If you were generating a thumbnail, check History first to see if it finished.",
     retryable: true,
   },
   DATABASE_ERROR: {
     title: "Service temporarily unavailable",
-    message: "We could not process your request right now. Please try again shortly.",
+    message:
+      "We could not process your request right now. Please try again shortly.",
     actionHint: null,
     retryable: true,
   },
@@ -165,16 +208,15 @@ export function normalizeApiError(error, fallbackMessage = null) {
 
   const template = CODE_CATALOG[code] || CODE_CATALOG.INTERNAL_ERROR;
 
-  const rawMessage = typeof data?.message === "string" ? data.message.trim() : "";
-  const safeServerMessage = !isTechnicalMessage(rawMessage) ? rawMessage : null;
+  const rawMessage =
+    typeof data?.message === "string" ? data.message.trim() : "";
+  const safeServerMessage = !isTechnicalMessage(rawMessage)
+    ? rawMessage
+    : null;
 
   const requestId =
-    data?.requestId ||
-    response?.headers?.["x-request-id"] ||
-    null;
+    data?.requestId || response?.headers?.["x-request-id"] || null;
 
-  // For user-facing validation/domain errors, prefer safe backend message if non-technical;
-  // for 5xx/provider/region/internal errors, prefer our curated clear copy.
   const preferTemplateMessage =
     code === "AI_REGION_UNSUPPORTED" ||
     code === "AI_QUOTA_EXCEEDED" ||
@@ -196,6 +238,7 @@ export function normalizeApiError(error, fallbackMessage = null) {
     retryable: template.retryable,
     mayHaveCompletedOnServer:
       code === "TIMEOUT" || code === "NETWORK_ERROR",
+    details: data?.details || null,
     requestId,
   };
 }

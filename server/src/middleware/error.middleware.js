@@ -69,6 +69,15 @@ export function classifyError(err) {
     );
   }
 
+  if (err?.name?.startsWith("Mongo")) {
+    return new AppError(
+      503,
+      ERROR_CODES.DATABASE_ERROR,
+      "Service is temporarily unable to process your request. Please try again.",
+      { cause: err }
+    );
+  }
+
   // Gemini SDK / provider JSON error classification
   const embedded = parseEmbeddedProviderJson(err?.message);
   const providerStatus = embedded?.status || err?.statusText || "";
@@ -126,15 +135,6 @@ export function classifyError(err) {
       503,
       ERROR_CODES.AI_PROVIDER_UNAVAILABLE,
       "An upstream service timed out or could not be reached. Please try again.",
-      { cause: err }
-    );
-  }
-
-  if (err?.name?.startsWith("Mongo")) {
-    return new AppError(
-      503,
-      ERROR_CODES.DATABASE_ERROR,
-      "Service is temporarily unable to process your request. Please try again.",
       { cause: err }
     );
   }

@@ -16,7 +16,7 @@ export const AuthProvider = ({ children }) => {
   const checkAuth = useCallback(async () => {
     try {
       const res = await getProfile();
-      if (res) {
+      if (res?.user && res.user.isEmailVerified === true) {
         setUser(res.user);
       } else {
         setUser(null);
@@ -35,7 +35,9 @@ export const AuthProvider = ({ children }) => {
       try {
         const res = await getProfile();
         if (!active) return;
-        setUser(res ? res.user : null);
+        setUser(
+          res?.user && res.user.isEmailVerified === true ? res.user : null
+        );
       } catch {
         if (!active) return;
         setUser(null);
@@ -52,12 +54,16 @@ export const AuthProvider = ({ children }) => {
   }, []);
 
   useEffect(() => {
-    const handleAuthExpired = () => {
+    const handleAuthExpired = (event) => {
+      const code = event?.detail?.code;
       setUser((prev) => {
         if (prev) {
-          toast.error("Your session has expired. Please sign in again.", {
-            id: "session-expired",
-          });
+          toast.error(
+            code === "EMAIL_NOT_VERIFIED"
+              ? "Please verify your email address before continuing."
+              : "Your session has expired. Please sign in again.",
+            { id: "session-expired" }
+          );
         }
         return null;
       });
@@ -75,10 +81,9 @@ export const AuthProvider = ({ children }) => {
     return res;
   };
 
+  // Registration requires OTP verification before any JWT or user session is created
   const register = async (data) => {
-    const res = await registerUser(data);
-    await checkAuth();
-    return res;
+    return await registerUser(data);
   };
 
   const logout = async () => {

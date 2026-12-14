@@ -8,6 +8,10 @@ import { sendEmail } from "../services/email.service.js";
 import { AppError } from "../utils/AppError.js";
 import { ERROR_CODES } from "../utils/errorCodes.js";
 import { redactValue } from "../utils/redact.js";
+import {
+  initiateExistingUserVerification,
+  registerWithOtp,
+} from "./auth.controller.js";
 
 const cookieOptions = {
   httpOnly: true,
@@ -16,60 +20,10 @@ const cookieOptions = {
   maxAge: 7 * 24 * 60 * 60 * 1000,
 };
 
-export const registerUser = asyncHandler(async (req, res) => {
-  const { name, email, password } = req.body;
-
-  if (!name?.trim() || !email?.trim() || !password) {
-    throw new AppError(
-      400,
-      ERROR_CODES.VALIDATION_ERROR,
-      "All fields are required"
-    );
-  }
-
-  if (password.length < 8) {
-    throw new AppError(
-      400,
-      ERROR_CODES.VALIDATION_ERROR,
-      "Password must be at least 8 characters."
-    );
-  }
-
-  const normalizedEmail = email.trim().toLowerCase();
-  const existingUser = await User.findOne({ email: normalizedEmail });
-  if (existingUser) {
-    throw new AppError(409, ERROR_CODES.USER_EXISTS, "User already exists");
-  }
-
-  const user = await User.create({
-    name: name.trim(),
-    email: normalizedEmail,
-    password,
-  });
-
-  const token = jwt.sign(
-    { userId: user._id },
-    process.env.JWT_SECRET,
-    { expiresIn: process.env.JWT_EXPIRES_IN }
-  );
-
-  return res
-    .cookie("token", token, cookieOptions)
-    .status(201)
-    .json({
-      success: true,
-      message: "User registered successfully",
-      user: {
-        id: user._id,
-        name: user.name,
-        email: user.email,
-        credits: user.credits,
-      },
-    });
-});
+export const registerUser = registerWithOtp;
 
 export const loginUser = asyncHandler(async (req, res) => {
-  const { email, password } = req.body;
+  const { email, password } = req.body || {};
 
   if (!email?.trim() || !password) {
     throw new AppError(
@@ -97,6 +51,11 @@ export const loginUser = asyncHandler(async (req, res) => {
     );
   }
 
+  // Enforce email verification server-side (supports existing unverified legacy users)
+  if (user.isEmailVerified !== true) {
+    await initiateExistingUserVerification(req, user);
+  }
+
   const token = jwt.sign(
     { userId: user._id },
     process.env.JWT_SECRET,
@@ -114,6 +73,7 @@ export const loginUser = asyncHandler(async (req, res) => {
         name: user.name,
         email: user.email,
         credits: user.credits,
+        isEmailVerified: user.isEmailVerified,
       },
     });
 });

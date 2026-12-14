@@ -16,14 +16,21 @@ api.interceptors.response.use(
     error.normalizedError = normalized;
 
     const requestUrl = error?.config?.url || "";
-    const isAuthCheckOrCredentialPost =
-      requestUrl.includes("/users/login") ||
-      requestUrl.includes("/users/register") ||
-      requestUrl.includes("/users/profile");
+    const isAuthEndpoint =
+      requestUrl.includes("/login") ||
+      requestUrl.includes("/register") ||
+      requestUrl.includes("/verify-email") ||
+      requestUrl.includes("/resend-otp") ||
+      requestUrl.includes("/profile");
+
+    const status = error?.response?.status;
+    const isAuthOrUnverifiedBlock =
+      status === 401 ||
+      (status === 403 && normalized.code === "EMAIL_NOT_VERIFIED");
 
     if (
-      error?.response?.status === 401 &&
-      !isAuthCheckOrCredentialPost &&
+      isAuthOrUnverifiedBlock &&
+      !isAuthEndpoint &&
       typeof window !== "undefined"
     ) {
       window.dispatchEvent(

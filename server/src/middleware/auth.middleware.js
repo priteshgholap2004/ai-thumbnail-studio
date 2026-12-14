@@ -1,8 +1,9 @@
 import jwt from "jsonwebtoken";
+import User from "../models/User.model.js";
 import { AppError } from "../utils/AppError.js";
 import { ERROR_CODES } from "../utils/errorCodes.js";
 
-const authMiddleware = (req, _res, next) => {
+const authMiddleware = async (req, _res, next) => {
   const token = req.cookies?.token;
 
   if (!token) {
@@ -15,10 +16,9 @@ const authMiddleware = (req, _res, next) => {
     );
   }
 
+  let decoded;
   try {
-    const decoded = jwt.verify(token, process.env.JWT_SECRET);
-    req.user = decoded;
-    return next();
+    decoded = jwt.verify(token, process.env.JWT_SECRET);
   } catch (err) {
     return next(
       new AppError(
@@ -28,6 +28,37 @@ const authMiddleware = (req, _res, next) => {
         { cause: err }
       )
     );
+  }
+
+  try {
+    const user = await User.findById(decoded.userId).select(
+      "_id isEmailVerified"
+    );
+
+    if (!user) {
+      return next(
+        new AppError(
+          401,
+          ERROR_CODES.INVALID_TOKEN,
+          "Your session has expired. Please sign in again."
+        )
+      );
+    }
+
+    if (user.isEmailVerified !== true) {
+      return next(
+        new AppError(
+          403,
+          ERROR_CODES.EMAIL_NOT_VERIFIED,
+          "Please verify your email address before accessing your workspace."
+        )
+      );
+    }
+
+    req.user = decoded;
+    return next();
+  } catch (err) {
+    return next(err);
   }
 };
 

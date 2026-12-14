@@ -3,12 +3,15 @@ import cors from "cors";
 import cookieParser from "cookie-parser";
 import requestIdMiddleware from "./middleware/requestId.middleware.js";
 import logger from "./middleware/logger.middleware.js";
+import authRoutes from "./routes/auth.routes.js";
 import userRoutes from "./routes/user.routes.js";
 import thumbnailRoutes from "./routes/thumbnail.routes.js";
 import creatorRoutes from "./routes/creator.routes.js";
 import errorHandler, { notFoundHandler } from "./middleware/error.middleware.js";
 
 const app = express();
+
+app.set("trust proxy", 1);
 
 // Traceability & request logging
 app.use(requestIdMiddleware);
@@ -27,6 +30,7 @@ app.use(
   })
 );
 
+app.use("/api/auth", authRoutes);
 app.use("/api/users", userRoutes);
 app.use("/api/thumbnails", thumbnailRoutes);
 app.use("/api/creator", creatorRoutes);

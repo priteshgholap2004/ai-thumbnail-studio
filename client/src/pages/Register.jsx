@@ -3,10 +3,14 @@ import { Link, useNavigate } from "react-router-dom";
 import { Mail, Lock, User, Eye, EyeOff } from "lucide-react";
 import toast from "react-hot-toast";
 import { useAuth } from "../context/authStore";
-import { normalizeApiError } from "../utils/errorNormalizer";
 import AuthLayout from "../components/layout/AuthLayout";
 import { Input } from "../components/ui/Input";
 import Button from "../components/ui/Button";
+import { normalizeApiError } from "../utils/errorNormalizer";
+import {
+  maskEmailClient,
+  savePendingVerification,
+} from "../utils/verificationSession";
 
 const Register = () => {
   const [formData, setFormData] = useState({
@@ -43,7 +47,7 @@ const Register = () => {
 
     if (!email) {
       newErrors.email = "Email is required";
-    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
       newErrors.email = "Enter a valid email address";
     }
 
@@ -65,18 +69,43 @@ const Register = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!validateForm()) return;
+    if (loading || !validateForm()) return;
+
+    const cleanEmail = formData.email.trim().toLowerCase();
 
     try {
       setLoading(true);
       setFormError("");
+
       const response = await register({
         ...formData,
         name: formData.name.trim(),
-        email: formData.email.trim(),
+        email: cleanEmail,
       });
-      toast.success(response.message);
-      navigate("/workspace");
+
+      const resendCooldownSeconds =
+        Number(response.resendCooldownSeconds) || 60;
+      const maskedEmail = response.email || maskEmailClient(cleanEmail);
+
+      savePendingVerification({
+        email: cleanEmail,
+        maskedEmail,
+        resendCooldownSeconds,
+        mode: "register",
+      });
+
+      toast.success(
+        response.message || "Verification code sent to your email."
+      );
+
+      navigate("/verify-email", {
+        state: {
+          email: cleanEmail,
+          maskedEmail,
+          resendCooldownSeconds,
+          mode: "register",
+        },
+      });
     } catch (error) {
       const normalized = normalizeApiError(error, "Registration failed.");
       setFormError(normalized.message);
@@ -109,7 +138,7 @@ const Register = () => {
           autoComplete="name"
           value={formData.name}
           onChange={handleChange}
-          placeholder="Enter your name "
+          placeholder="Jane Doe"
           error={errors.name}
           leftIcon={<User size={16} strokeWidth={1.75} />}
         />
@@ -186,7 +215,7 @@ const Register = () => {
         />
 
         <Button type="submit" loading={loading} className="w-full">
-          {loading ? "Creating account..." : "Create account"}
+          {loading ? "Sending verification code..." : "Create account"}
         </Button>
       </form>
 
