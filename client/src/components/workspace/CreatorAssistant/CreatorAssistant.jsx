@@ -2,6 +2,7 @@ import { useState } from "react";
 import TitleGenerator from "./TitleGenerator";
 import DescriptionGenerator from "./DescriptionGenerator";
 import TagsGenerator from "./TagsGenerator";
+import ContentPackageGenerator from "./ContentPackageGenerator";
 import PublishingChecklist from "./PublishingChecklist";
 import Card from "../../ui/Card";
 import { Textarea } from "../../ui/Input";
@@ -9,6 +10,7 @@ import { useThumbnail } from "../../../context/thumbnailStore";
 import { useCreator } from "../../../context/creatorStore";
 
 const TABS = [
+  { id: "package", label: "Full Package" },
   { id: "titles", label: "Titles" },
   { id: "description", label: "Description" },
   { id: "tags", label: "SEO Tags" },
@@ -17,9 +19,10 @@ const TABS = [
 const CreatorAssistant = () => {
   const [activeTab, setActiveTab] = useState("titles");
   const { prompt, setPrompt } = useThumbnail();
-  const { titles, description, tags } = useCreator();
+  const { titles, description, tags, contentPackage } = useCreator();
 
   const readyMap = {
+    package: Boolean(contentPackage),
     titles: titles.length > 0,
     description: description.length > 0,
     tags: tags.length > 0,
@@ -80,6 +83,7 @@ const CreatorAssistant = () => {
           </div>
 
           <div role="tabpanel">
+            {activeTab === "package" && <ContentPackageGenerator />}
             {activeTab === "titles" && <TitleGenerator />}
             {activeTab === "description" && <DescriptionGenerator />}
             {activeTab === "tags" && <TagsGenerator />}

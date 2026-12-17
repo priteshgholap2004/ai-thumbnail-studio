@@ -3,6 +3,7 @@ import {
   generateTitles,
   generateDescription,
   generateTags,
+  generateContentPackage,
 } from "../services/creator.service";
 import { CreatorContext } from "./creatorStore";
 import { normalizeApiError } from "../utils/errorNormalizer";
@@ -11,18 +12,22 @@ export const CreatorProvider = ({ children }) => {
   const [titles, setTitles] = useState([]);
   const [description, setDescription] = useState("");
   const [tags, setTags] = useState([]);
+  const [contentPackage, setContentPackage] = useState(null);
 
   const [titlesLoading, setTitlesLoading] = useState(false);
   const [descriptionLoading, setDescriptionLoading] = useState(false);
   const [tagsLoading, setTagsLoading] = useState(false);
+  const [packageLoading, setPackageLoading] = useState(false);
 
   const [titlesError, setTitlesError] = useState(null);
   const [descriptionError, setDescriptionError] = useState(null);
   const [tagsError, setTagsError] = useState(null);
+  const [packageError, setPackageError] = useState(null);
 
   const titlesInFlight = useRef(false);
   const descriptionInFlight = useRef(false);
   const tagsInFlight = useRef(false);
+  const packageInFlight = useRef(false);
 
   const getTitles = async (prompt) => {
     if (titlesInFlight.current) return null;
@@ -84,10 +89,37 @@ export const CreatorProvider = ({ children }) => {
     }
   };
 
+  const getContentPackage = async (prompt) => {
+    if (packageInFlight.current) return null;
+    try {
+      packageInFlight.current = true;
+      setPackageLoading(true);
+      setPackageError(null);
+      const res = await generateContentPackage(prompt);
+      const pkg = res.data || null;
+      setContentPackage(pkg);
+      if (pkg?.titles?.length) setTitles(pkg.titles);
+      if (pkg?.description) setDescription(pkg.description);
+      if (pkg?.tags?.length) setTags(pkg.tags);
+      return pkg;
+    } catch (err) {
+      const normalized = normalizeApiError(
+        err,
+        "Failed to generate content package."
+      );
+      setPackageError(normalized);
+      throw err;
+    } finally {
+      packageInFlight.current = false;
+      setPackageLoading(false);
+    }
+  };
+
   const clearToolError = (tool) => {
     if (tool === "titles") setTitlesError(null);
     if (tool === "description") setDescriptionError(null);
     if (tool === "tags") setTagsError(null);
+    if (tool === "package") setPackageError(null);
   };
 
   return (
@@ -96,16 +128,20 @@ export const CreatorProvider = ({ children }) => {
         titles,
         description,
         tags,
+        contentPackage,
         titlesLoading,
         descriptionLoading,
         tagsLoading,
+        packageLoading,
         titlesError,
         descriptionError,
         tagsError,
+        packageError,
         clearToolError,
         getTitles,
         getDescription,
         getTags,
+        getContentPackage,
       }}
     >
       {children}

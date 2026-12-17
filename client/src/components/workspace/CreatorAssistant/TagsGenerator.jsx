@@ -3,7 +3,7 @@ import { Hash, Copy, Check } from "lucide-react";
 import toast from "react-hot-toast";
 import AssistantCard from "./AssistantCard";
 import Button from "../../ui/Button";
-import { ErrorState } from "../../shared/States";
+import { AssistantSkeleton, EmptyState, ErrorState } from "../../shared/States";
 import { useThumbnail } from "../../../context/thumbnailStore";
 import { useCreator } from "../../../context/creatorStore";
 
@@ -71,7 +71,9 @@ const TagsGenerator = () => {
         </p>
       )}
 
-      {tagsError && !tagsLoading && (
+      {tagsLoading ? (
+        <AssistantSkeleton rows={2} />
+      ) : tagsError ? (
         <ErrorState
           title={tagsError.title}
           description={tagsError.message}
@@ -82,9 +84,7 @@ const TagsGenerator = () => {
           }
           className="mt-4 py-6"
         />
-      )}
-
-      {tags.length > 0 && (
+      ) : tags.length > 0 ? (
         <div className="mt-5 space-y-4">
           <div className="flex flex-wrap gap-1.5">
             {tags.map((tag, index) => (
@@ -111,6 +111,13 @@ const TagsGenerator = () => {
             <span>{copied ? "Copied" : "Copy all tags"}</span>
           </Button>
         </div>
+      ) : (
+        <EmptyState
+          icon={Hash}
+          title="No SEO tags generated yet"
+          description="Generate comma-ready YouTube tags aligned with your thumbnail topic."
+          className="mt-5 py-8"
+        />
       )}
     </AssistantCard>
   );

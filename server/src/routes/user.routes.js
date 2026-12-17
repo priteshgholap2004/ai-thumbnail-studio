@@ -4,6 +4,9 @@ import {
   loginUser,
   logoutUser,
   getProfile,
+  updateProfile,
+  changePassword,
+  updateBrandKit,
   forgotPassword,
   resetPassword,
 } from "../controllers/user.controller.js";
@@ -19,6 +22,9 @@ router.post("/reset-password/:token", resetPassword);
 
 router.post("/logout", authMiddleware, logoutUser);
 router.get("/profile", authMiddleware, getProfile);
+router.patch("/profile", authMiddleware, updateProfile);
+router.post("/change-password", authMiddleware, changePassword);
+router.patch("/brand-kit", authMiddleware, updateBrandKit);
 
 router.post("/test-email", authMiddleware, testEmail);
 

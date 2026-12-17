@@ -4,9 +4,11 @@ import {
   generateDescriptionService,
   generateTagsService,
   generateEnhancedPromptService,
+  generateContentPackageService,
 } from "../services/creator.service.js";
 import { AppError } from "../utils/AppError.js";
 import { ERROR_CODES } from "../utils/errorCodes.js";
+import { enforceCreatorQuota } from "../utils/providerQuota.js";
 
 function requirePrompt(prompt) {
   if (!prompt?.trim()) {
@@ -28,6 +30,7 @@ function requirePrompt(prompt) {
 
 export const generateTitles = asyncHandler(async (req, res) => {
   const prompt = requirePrompt(req.body?.prompt);
+  await enforceCreatorQuota(req);
   const titles = await generateTitlesService(prompt);
 
   return res.status(200).json({
@@ -38,6 +41,7 @@ export const generateTitles = asyncHandler(async (req, res) => {
 
 export const generateDescription = asyncHandler(async (req, res) => {
   const prompt = requirePrompt(req.body?.prompt);
+  await enforceCreatorQuota(req);
   const description = await generateDescriptionService(prompt);
 
   return res.status(200).json({
@@ -48,6 +52,7 @@ export const generateDescription = asyncHandler(async (req, res) => {
 
 export const generateTags = asyncHandler(async (req, res) => {
   const prompt = requirePrompt(req.body?.prompt);
+  await enforceCreatorQuota(req);
   const tags = await generateTagsService(prompt);
 
   return res.status(200).json({
@@ -58,6 +63,7 @@ export const generateTags = asyncHandler(async (req, res) => {
 
 export const generateEnhancedPrompt = asyncHandler(async (req, res) => {
   const prompt = requirePrompt(req.body?.prompt);
+  await enforceCreatorQuota(req);
   const { style, aspectRatio } = req.body;
   const enhanced = await generateEnhancedPromptService(
     prompt,
@@ -68,5 +74,16 @@ export const generateEnhancedPrompt = asyncHandler(async (req, res) => {
   return res.status(200).json({
     success: true,
     data: enhanced,
+  });
+});
+
+export const generateContentPackage = asyncHandler(async (req, res) => {
+  const prompt = requirePrompt(req.body?.prompt);
+  await enforceCreatorQuota(req);
+  const contentPackage = await generateContentPackageService(prompt);
+
+  return res.status(200).json({
+    success: true,
+    data: contentPackage,
   });
 });

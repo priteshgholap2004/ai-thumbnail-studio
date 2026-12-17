@@ -97,3 +97,24 @@ export const Skeleton = ({ className = "" }) => {
     />
   );
 };
+
+export const AssistantSkeleton = ({ rows = 3 }) => {
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      aria-label="Generating content"
+      className="mt-5 space-y-2.5"
+    >
+      {Array.from({ length: rows }).map((_, idx) => (
+        <div
+          key={idx}
+          className="rounded-[var(--radius-md)] border border-border bg-surface-subtle p-3"
+        >
+          <Skeleton className="h-4 w-11/12" />
+          {idx === 0 && <Skeleton className="mt-2 h-3.5 w-2/3" />}
+        </div>
+      ))}
+    </div>
+  );
+};

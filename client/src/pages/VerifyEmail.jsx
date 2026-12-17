@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { Mail, RefreshCw } from "lucide-react";
 import toast from "react-hot-toast";
 import AuthLayout from "../components/layout/AuthLayout";
@@ -18,7 +18,7 @@ import {
 
 const OTP_LENGTH = 6;
 
-function resolveInitialPending(routeState) {
+function resolveInitialPending(routeState, searchParams) {
   const routeEmail = routeState?.email;
   if (routeEmail) {
     const resendCooldownSeconds =
@@ -42,14 +42,39 @@ function resolveInitialPending(routeState) {
       mode,
     };
   }
-  return loadPendingVerification();
+
+  const stored = loadPendingVerification();
+  const queryEmail = searchParams.get("email")?.trim().toLowerCase();
+  if (queryEmail && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(queryEmail)) {
+    if (stored && stored.email === queryEmail) {
+      return stored;
+    }
+    const maskedEmail = maskEmailClient(queryEmail);
+    savePendingVerification({
+      email: queryEmail,
+      maskedEmail,
+      resendCooldownSeconds: 0,
+      mode: "register",
+    });
+    return {
+      email: queryEmail,
+      maskedEmail,
+      resendAvailableAt: 0,
+      mode: "register",
+    };
+  }
+
+  return stored;
 }
 
 const VerifyEmail = () => {
   const location = useLocation();
+  const [searchParams] = useSearchParams();
   const navigate = useNavigate();
 
-  const [pending] = useState(() => resolveInitialPending(location.state));
+  const [pending] = useState(() =>
+    resolveInitialPending(location.state, searchParams)
+  );
   const [digits, setDigits] = useState(Array(OTP_LENGTH).fill(""));
   const [submitting, setSubmitting] = useState(false);
   const [resending, setResending] = useState(false);
@@ -95,7 +120,6 @@ const VerifyEmail = () => {
       return;
     }
 
-    // Support multi-digit autofill or paste into a single slot
     if (cleaned.length > 1) {
       const chars = cleaned.slice(0, OTP_LENGTH).split("");
       setDigits((prev) => {

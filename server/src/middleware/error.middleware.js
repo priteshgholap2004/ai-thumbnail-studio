@@ -161,6 +161,9 @@ export const notFoundHandler = (req, _res, next) => {
 const errorHandler = (err, req, res, _next) => {
   const normalized = classifyError(err);
   const requestId = req.requestId || null;
+  if (res.locals) {
+    res.locals.errorCode = normalized.code;
+  }
 
   const logPayload = redactValue({
     timestamp: new Date().toISOString(),

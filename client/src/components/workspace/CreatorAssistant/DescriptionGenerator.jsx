@@ -3,7 +3,7 @@ import { FileText, Copy, Check } from "lucide-react";
 import toast from "react-hot-toast";
 import AssistantCard from "./AssistantCard";
 import Button from "../../ui/Button";
-import { ErrorState } from "../../shared/States";
+import { AssistantSkeleton, EmptyState, ErrorState } from "../../shared/States";
 import { useCreator } from "../../../context/creatorStore";
 import { useThumbnail } from "../../../context/thumbnailStore";
 
@@ -83,7 +83,9 @@ const DescriptionGenerator = () => {
         </p>
       )}
 
-      {descriptionError && !descriptionLoading && (
+      {descriptionLoading ? (
+        <AssistantSkeleton rows={3} />
+      ) : descriptionError ? (
         <ErrorState
           title={descriptionError.title}
           description={descriptionError.message}
@@ -96,9 +98,7 @@ const DescriptionGenerator = () => {
           }
           className="mt-4 py-6"
         />
-      )}
-
-      {description && (
+      ) : description ? (
         <div className="mt-5 rounded-[var(--radius-md)] border border-border bg-surface-subtle p-4">
           <p className="whitespace-pre-wrap text-sm leading-relaxed text-foreground break-words">
             {description}
@@ -120,6 +120,13 @@ const DescriptionGenerator = () => {
             </Button>
           </div>
         </div>
+      ) : (
+        <EmptyState
+          icon={FileText}
+          title="No description generated yet"
+          description="Describe your video above and generate a structured YouTube description ready to copy."
+          className="mt-5 py-8"
+        />
       )}
     </AssistantCard>
   );

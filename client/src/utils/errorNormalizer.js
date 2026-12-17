@@ -4,7 +4,7 @@ const TECHNICAL_LEAK_PATTERNS = [
   /\b(?:TypeError|ReferenceError|SyntaxError|CastError|ValidationError|MongoServerError|MongooseError)\b/,
   /\bE11000\b/,
   /\bat\s+[\w.$]+\s*\(/, // stack trace frame
-  /\b(?:GEMINI_API_KEY|HF_API_KEY|MONGODB_URI|RESEND_API_KEY|CLOUDINARY_|EMAIL_OTP_SECRET)\b/,
+  /\b(?:GEMINI_API_KEY|HF_API_KEY|MONGODB_URI|SMTP_USER|SMTP_PASS|CLOUDINARY_|EMAIL_OTP_SECRET)\b/,
 ];
 
 function isTechnicalMessage(message) {

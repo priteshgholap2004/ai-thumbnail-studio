@@ -32,7 +32,7 @@ const authMiddleware = async (req, _res, next) => {
 
   try {
     const user = await User.findById(decoded.userId).select(
-      "_id isEmailVerified"
+      "_id role isEmailVerified"
     );
 
     if (!user) {
@@ -55,7 +55,10 @@ const authMiddleware = async (req, _res, next) => {
       );
     }
 
-    req.user = decoded;
+    req.user = {
+      ...decoded,
+      role: user.role || "user",
+    };
     return next();
   } catch (err) {
     return next(err);

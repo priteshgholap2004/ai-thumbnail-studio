@@ -52,7 +52,15 @@ const Footer = () => {
         </div>
 
         <div className="mt-8 flex flex-col items-start justify-between gap-2 border-t border-border pt-6 text-xs text-subtle-foreground sm:flex-row sm:items-center">
-          <p>© 2026 PNG Studios. All rights reserved.</p>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+            <p>© 2026 PNG Studios. All rights reserved.</p>
+            <Link to="/privacy" className="hover:text-foreground transition-colors">
+              Privacy Policy
+            </Link>
+            <Link to="/terms" className="hover:text-foreground transition-colors">
+              Terms of Service
+            </Link>
+          </div>
           <p>Built by Pritesh Gholap</p>
         </div>
       </Container>

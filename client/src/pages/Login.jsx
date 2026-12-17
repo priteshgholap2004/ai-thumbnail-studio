@@ -84,14 +84,17 @@ const Login = () => {
         });
 
         toast.success(normalized.message);
-        navigate("/verify-email", {
-          state: {
-            email: cleanEmail,
-            maskedEmail,
-            resendCooldownSeconds,
-            mode: "login",
-          },
-        });
+        navigate(
+          `/verify-email?email=${encodeURIComponent(cleanEmail)}`,
+          {
+            state: {
+              email: cleanEmail,
+              maskedEmail,
+              resendCooldownSeconds,
+              mode: "login",
+            },
+          }
+        );
         return;
       }
 

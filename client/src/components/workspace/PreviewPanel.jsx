@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Download, ImageIcon, Loader2, Maximize2 } from "lucide-react";
+import { useNavigate } from "react-router-dom";
+import { Download, ImageIcon, Loader2, Maximize2, PenTool } from "lucide-react";
 import toast from "react-hot-toast";
 import { useThumbnail } from "../../context/thumbnailStore";
 import { useAuth } from "../../context/authStore";
@@ -18,17 +19,43 @@ const RATIO_CLASS_MAP = {
   "3:2": "aspect-[3/2]",
 };
 
+const STAGE_META = {
+  pending: {
+    badge: "Queued…",
+    title: "Preparing generation…",
+    description: "Reserving credits and initializing your request.",
+  },
+  enhancing: {
+    badge: "Enhancing…",
+    title: "Enhancing prompt…",
+    description: "Refining composition, lighting, and contrast details.",
+  },
+  generating: {
+    badge: "Rendering…",
+    title: "Generating image…",
+    description: "Creating your high-resolution thumbnail artwork.",
+  },
+  uploading: {
+    badge: "Saving…",
+    title: "Saving thumbnail…",
+    description: "Uploading image and syncing your gallery.",
+  },
+};
+
 const PreviewPanel = () => {
   const {
     thumbnail,
     thumbnailLoading,
+    generationStage,
     error,
     aspectRatio,
     prompt,
     generate,
     fetchHistory,
     setPrompt,
+    setEditorTarget,
   } = useThumbnail();
+  const navigate = useNavigate();
   const { user, checkAuth } = useAuth();
 
   const [open, setOpen] = useState(false);
@@ -39,6 +66,11 @@ const PreviewPanel = () => {
   const imgError = Boolean(thumbnail?.imageUrl && failedUrl === thumbnail.imageUrl);
   const activeRatio = thumbnail?.aspectRatio || aspectRatio || "16:9";
   const ratioClass = RATIO_CLASS_MAP[activeRatio] || "aspect-video";
+  const activeStageMeta = STAGE_META[generationStage] || {
+    badge: "Generating…",
+    title: "Generating thumbnail…",
+    description: "Enhancing prompt and rendering your image.",
+  };
 
   const downloadImage = async () => {
     if (!thumbnail || downloading) return;
@@ -119,7 +151,7 @@ const PreviewPanel = () => {
 
         <div aria-live="polite">
           {thumbnailLoading ? (
-            <Badge variant="warning">Generating…</Badge>
+            <Badge variant="warning">{activeStageMeta.badge}</Badge>
           ) : error ? (
             <Badge variant="danger">Failed</Badge>
           ) : thumbnail ? (
@@ -145,10 +177,10 @@ const PreviewPanel = () => {
             />
             <div>
               <p className="text-sm font-medium text-foreground">
-                Generating thumbnail…
+                {activeStageMeta.title}
               </p>
               <p className="mt-1 text-xs text-muted-foreground">
-                Enhancing prompt and rendering your image.
+                {activeStageMeta.description}
               </p>
             </div>
           </div>
@@ -223,16 +255,29 @@ const PreviewPanel = () => {
               <span className="tabular-nums">{thumbnail.aspectRatio}</span>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               {!imgError && (
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => setOpen(true)}
-                >
-                  <Maximize2 size={14} strokeWidth={1.75} aria-hidden="true" />
-                  <span>Expand</span>
-                </Button>
+                <>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => {
+                      setEditorTarget(thumbnail);
+                      navigate("/workspace?section=editor");
+                    }}
+                  >
+                    <PenTool size={14} strokeWidth={1.75} aria-hidden="true" />
+                    <span>Open in Editor</span>
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => setOpen(true)}
+                  >
+                    <Maximize2 size={14} strokeWidth={1.75} aria-hidden="true" />
+                    <span>Expand</span>
+                  </Button>
+                </>
               )}
               <Button
                 variant="primary"

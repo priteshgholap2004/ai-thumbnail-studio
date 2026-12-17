@@ -86,6 +86,16 @@ export const AuthProvider = ({ children }) => {
     return await registerUser(data);
   };
 
+  const updateCredits = useCallback((nextCredits) => {
+    if (typeof nextCredits !== "number" || Number.isNaN(nextCredits)) return;
+    setUser((prev) => (prev ? { ...prev, credits: nextCredits } : prev));
+  }, []);
+
+  const updateUser = useCallback((nextUser) => {
+    if (!nextUser) return;
+    setUser(nextUser);
+  }, []);
+
   const logout = async () => {
     try {
       await logoutUser();
@@ -103,6 +113,8 @@ export const AuthProvider = ({ children }) => {
         register,
         logout,
         checkAuth,
+        updateCredits,
+        updateUser,
       }}
     >
       {children}

@@ -5,6 +5,7 @@ import {
   ChevronRight,
   LogOut,
   Menu,
+  Settings,
   UserCircle,
   X,
 } from "lucide-react";
@@ -13,7 +14,18 @@ import ThemeToggle from "../shared/ThemeToggle";
 import CreditIndicator from "../shared/CreditIndicator";
 import { useAuth } from "../../context/authStore";
 
+const SIDEBAR_STORAGE_KEY = "png-studios-sidebar-collapsed";
+
+function readCollapsedPreference() {
+  try {
+    return window.localStorage.getItem(SIDEBAR_STORAGE_KEY) === "true";
+  } catch {
+    return false;
+  }
+}
+
 const AppShell = ({
+  navGroups,
   navItems,
   activeSection,
   onSelectSection,
@@ -21,9 +33,23 @@ const AppShell = ({
   children,
 }) => {
   const { user, logout } = useAuth();
-  const [collapsed, setCollapsed] = useState(false);
+  const [collapsed, setCollapsed] = useState(readCollapsedPreference);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
+
+  const toggleCollapsed = (next) => {
+    setCollapsed(next);
+    try {
+      window.localStorage.setItem(SIDEBAR_STORAGE_KEY, String(next));
+    } catch {
+      // Ignore storage restrictions
+    }
+  };
+
+  const resolvedGroups =
+    navGroups && navGroups.length > 0
+      ? navGroups
+      : [{ label: "Workspace", items: navItems || [] }];
 
   const userMenuRef = useRef(null);
   const userButtonRef = useRef(null);
@@ -148,7 +174,7 @@ const AppShell = ({
           {!collapsed && (
             <button
               type="button"
-              onClick={() => setCollapsed(true)}
+              onClick={() => toggleCollapsed(true)}
               aria-label="Collapse sidebar"
               title="Collapse sidebar"
               className="inline-flex h-7 w-7 items-center justify-center rounded-[var(--radius-sm)] text-muted-foreground transition-colors hover:bg-surface-hover hover:text-foreground cursor-pointer"
@@ -158,50 +184,54 @@ const AppShell = ({
           )}
         </div>
 
-        <nav aria-label="Workspace sections" className="flex-1 space-y-1 p-2.5">
-          {!collapsed && (
-            <p className="px-2.5 pb-1.5 pt-1 text-[11px] font-medium uppercase tracking-wider text-subtle-foreground">
-              Workspace
-            </p>
-          )}
+        <nav aria-label="Workspace sections" className="flex-1 space-y-4 overflow-y-auto p-2.5">
+          {resolvedGroups.map((group) => (
+            <div key={group.label} className="space-y-1">
+              {!collapsed && (
+                <p className="px-2.5 pb-1 pt-1 text-[11px] font-medium uppercase tracking-wider text-subtle-foreground">
+                  {group.label}
+                </p>
+              )}
 
-          {navItems.map((item) => {
-            const Icon = item.icon;
-            const isActive = activeSection === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => handleSelectNav(item.id)}
-                aria-current={isActive ? "page" : undefined}
-                title={collapsed ? item.label : undefined}
-                className={`flex w-full items-center gap-2.5 rounded-[var(--radius-md)] px-2.5 py-2 text-[13px] transition-colors duration-[var(--duration-fast)] cursor-pointer ${
-                  collapsed ? "justify-center" : "justify-start"
-                } ${
-                  isActive
-                    ? "bg-surface-selected font-medium text-foreground"
-                    : "font-normal text-muted-foreground hover:bg-surface-hover hover:text-foreground"
-                }`}
-              >
-                <Icon size={16} strokeWidth={1.75} className="shrink-0" aria-hidden="true" />
-                {!collapsed && (
-                  <span className="flex-1 truncate text-left">{item.label}</span>
-                )}
-                {!collapsed && item.badge !== undefined && (
-                  <span className="rounded-full bg-surface px-1.5 py-0.5 text-[11px] font-medium tabular-nums text-muted-foreground">
-                    {item.badge}
-                  </span>
-                )}
-              </button>
-            );
-          })}
+              {group.items.map((item) => {
+                const Icon = item.icon;
+                const isActive = activeSection === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => handleSelectNav(item.id)}
+                    aria-current={isActive ? "page" : undefined}
+                    title={collapsed ? item.label : undefined}
+                    className={`flex w-full items-center gap-2.5 rounded-[var(--radius-md)] px-2.5 py-2 text-[13px] transition-colors duration-[var(--duration-fast)] cursor-pointer ${
+                      collapsed ? "justify-center" : "justify-start"
+                    } ${
+                      isActive
+                        ? "bg-surface-selected font-medium text-foreground"
+                        : "font-normal text-muted-foreground hover:bg-surface-hover hover:text-foreground"
+                    }`}
+                  >
+                    <Icon size={16} strokeWidth={1.75} className="shrink-0" aria-hidden="true" />
+                    {!collapsed && (
+                      <span className="flex-1 truncate text-left">{item.label}</span>
+                    )}
+                    {!collapsed && item.badge !== undefined && (
+                      <span className="rounded-full bg-surface px-1.5 py-0.5 text-[11px] font-medium tabular-nums text-muted-foreground">
+                        {item.badge}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          ))}
         </nav>
 
         <div className="border-t border-border p-2.5">
           {collapsed ? (
             <button
               type="button"
-              onClick={() => setCollapsed(false)}
+              onClick={() => toggleCollapsed(false)}
               aria-label="Expand sidebar"
               title="Expand sidebar"
               className="flex h-9 w-full items-center justify-center rounded-[var(--radius-md)] text-muted-foreground transition-colors hover:bg-surface-hover hover:text-foreground cursor-pointer"
@@ -209,7 +239,11 @@ const AppShell = ({
               <ChevronRight size={16} strokeWidth={1.75} aria-hidden="true" />
             </button>
           ) : (
-            <div className="flex items-center gap-2.5 rounded-[var(--radius-md)] px-2 py-1.5">
+            <button
+              type="button"
+              onClick={() => handleSelectNav("settings")}
+              className="flex w-full items-center gap-2.5 rounded-[var(--radius-md)] px-2 py-1.5 text-left transition-colors hover:bg-surface-hover cursor-pointer"
+            >
               <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-border bg-surface text-xs font-semibold text-foreground">
                 {user?.name?.charAt(0)?.toUpperCase() || "U"}
               </div>
@@ -221,7 +255,7 @@ const AppShell = ({
                   {user?.email}
                 </p>
               </div>
-            </div>
+            </button>
           )}
         </div>
       </aside>
@@ -267,35 +301,39 @@ const AppShell = ({
               </button>
             </div>
 
-            <nav aria-label="Mobile workspace sections" className="flex-1 space-y-1 p-3">
-              <p className="px-2.5 pb-1.5 pt-1 text-[11px] font-medium uppercase tracking-wider text-subtle-foreground">
-                Workspace
-              </p>
-              {navItems.map((item) => {
-                const Icon = item.icon;
-                const isActive = activeSection === item.id;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => handleSelectNav(item.id)}
-                    aria-current={isActive ? "page" : undefined}
-                    className={`flex min-h-[44px] w-full items-center gap-3 rounded-[var(--radius-md)] px-3 py-2 text-sm transition-colors cursor-pointer ${
-                      isActive
-                        ? "bg-surface-selected font-medium text-foreground"
-                        : "text-muted-foreground hover:bg-surface-hover hover:text-foreground"
-                    }`}
-                  >
-                    <Icon size={17} strokeWidth={1.75} aria-hidden="true" />
-                    <span className="flex-1 text-left">{item.label}</span>
-                    {item.badge !== undefined && (
-                      <span className="rounded-full bg-surface px-2 py-0.5 text-xs font-medium tabular-nums text-muted-foreground">
-                        {item.badge}
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
+            <nav aria-label="Mobile workspace sections" className="flex-1 space-y-4 overflow-y-auto p-3">
+              {resolvedGroups.map((group) => (
+                <div key={group.label} className="space-y-1">
+                  <p className="px-2.5 pb-1 pt-1 text-[11px] font-medium uppercase tracking-wider text-subtle-foreground">
+                    {group.label}
+                  </p>
+                  {group.items.map((item) => {
+                    const Icon = item.icon;
+                    const isActive = activeSection === item.id;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => handleSelectNav(item.id)}
+                        aria-current={isActive ? "page" : undefined}
+                        className={`flex min-h-[44px] w-full items-center gap-3 rounded-[var(--radius-md)] px-3 py-2 text-sm transition-colors cursor-pointer ${
+                          isActive
+                            ? "bg-surface-selected font-medium text-foreground"
+                            : "text-muted-foreground hover:bg-surface-hover hover:text-foreground"
+                        }`}
+                      >
+                        <Icon size={17} strokeWidth={1.75} aria-hidden="true" />
+                        <span className="flex-1 text-left">{item.label}</span>
+                        {item.badge !== undefined && (
+                          <span className="rounded-full bg-surface px-2 py-0.5 text-xs font-medium tabular-nums text-muted-foreground">
+                            {item.badge}
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              ))}
             </nav>
 
             <div className="border-t border-border p-3 space-y-3">
@@ -383,7 +421,19 @@ const AppShell = ({
                     </p>
                   </div>
 
-                  <div className="p-1">
+                  <div className="space-y-0.5 p-1">
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setUserMenuOpen(false);
+                        onSelectSection("settings");
+                      }}
+                      className="flex w-full items-center gap-2 rounded-[var(--radius-sm)] px-2.5 py-2 text-left text-[13px] font-medium text-foreground transition-colors hover:bg-surface-hover cursor-pointer"
+                    >
+                      <Settings size={15} strokeWidth={1.75} aria-hidden="true" />
+                      <span>Account settings</span>
+                    </button>
                     <button
                       type="button"
                       role="menuitem"

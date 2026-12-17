@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Mail, Lock, User, Eye, EyeOff } from "lucide-react";
+import { Mail, Lock, User, Eye, EyeOff, RefreshCw } from "lucide-react";
 import toast from "react-hot-toast";
 import { useAuth } from "../context/authStore";
 import AuthLayout from "../components/layout/AuthLayout";
@@ -28,12 +28,23 @@ const Register = () => {
   const [loading, setLoading] = useState(false);
   const [errors, setErrors] = useState({});
   const [formError, setFormError] = useState("");
+  const [canRetry, setCanRetry] = useState(false);
+  const [retryCooldown, setRetryCooldown] = useState(0);
+
+  useEffect(() => {
+    if (retryCooldown <= 0) return undefined;
+    const timer = window.setInterval(() => {
+      setRetryCooldown((prev) => (prev <= 1 ? 0 : prev - 1));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [retryCooldown]);
 
   const handleChange = (e) => {
     const { name, value } = e.target;
     setFormData((prev) => ({ ...prev, [name]: value }));
     setErrors((prev) => ({ ...prev, [name]: "" }));
     setFormError("");
+    setCanRetry(false);
   };
 
   const validateForm = () => {
@@ -67,15 +78,15 @@ const Register = () => {
     return Object.keys(newErrors).length === 0;
   };
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    if (loading || !validateForm()) return;
+  const submitRegistration = async () => {
+    if (loading || retryCooldown > 0 || !validateForm()) return;
 
     const cleanEmail = formData.email.trim().toLowerCase();
 
     try {
       setLoading(true);
       setFormError("");
+      setCanRetry(false);
 
       const response = await register({
         ...formData,
@@ -98,7 +109,7 @@ const Register = () => {
         response.message || "Verification code sent to your email."
       );
 
-      navigate("/verify-email", {
+      navigate(`/verify-email?email=${encodeURIComponent(cleanEmail)}`, {
         state: {
           email: cleanEmail,
           maskedEmail,
@@ -109,9 +120,25 @@ const Register = () => {
     } catch (error) {
       const normalized = normalizeApiError(error, "Registration failed.");
       setFormError(normalized.message);
+
+      if (normalized.details?.retryAfterSeconds) {
+        setRetryCooldown(Number(normalized.details.retryAfterSeconds));
+      }
+
+      if (
+        normalized.retryable ||
+        normalized.code === "OTP_RESEND_COOLDOWN"
+      ) {
+        setCanRetry(true);
+      }
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    await submitRegistration();
   };
 
   return (
@@ -125,9 +152,43 @@ const Register = () => {
         {formError && (
           <div
             role="alert"
-            className="rounded-[var(--radius-md)] border border-danger/25 bg-danger-bg px-3.5 py-2.5 text-xs font-medium text-danger"
+            className="space-y-2.5 rounded-[var(--radius-md)] border border-danger/25 bg-danger-bg px-3.5 py-2.5 text-xs font-medium text-danger"
           >
-            {formError}
+            <p>{formError}</p>
+
+            {canRetry && (
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  loading={loading}
+                  disabled={loading || retryCooldown > 0}
+                  onClick={submitRegistration}
+                  className="tabular-nums"
+                >
+                  {!loading && (
+                    <RefreshCw size={13} strokeWidth={1.75} aria-hidden="true" />
+                  )}
+                  <span>
+                    {retryCooldown > 0
+                      ? `Retry in ${retryCooldown}s`
+                      : "Retry sending code"}
+                  </span>
+                </Button>
+
+                {formData.email.trim() && (
+                  <Link
+                    to={`/verify-email?email=${encodeURIComponent(
+                      formData.email.trim().toLowerCase()
+                    )}`}
+                    className="text-xs font-medium text-foreground underline underline-offset-4"
+                  >
+                    Enter existing code
+                  </Link>
+                )}
+              </div>
+            )}
           </div>
         )}
 
@@ -138,7 +199,7 @@ const Register = () => {
           autoComplete="name"
           value={formData.name}
           onChange={handleChange}
-          placeholder="Jane Doe"
+          placeholder="Enter your name"
           error={errors.name}
           leftIcon={<User size={16} strokeWidth={1.75} />}
         />
@@ -214,9 +275,30 @@ const Register = () => {
           }
         />
 
-        <Button type="submit" loading={loading} className="w-full">
-          {loading ? "Sending verification code..." : "Create account"}
+        <Button
+          type="submit"
+          loading={loading}
+          disabled={loading || retryCooldown > 0}
+          className="w-full tabular-nums"
+        >
+          {loading
+            ? "Sending verification code..."
+            : retryCooldown > 0
+            ? `Wait ${retryCooldown}s to retry`
+            : "Create account"}
         </Button>
+
+        <p className="text-center text-[11px] leading-relaxed text-subtle-foreground">
+          By creating an account, you agree to our{" "}
+          <Link to="/terms" className="text-foreground underline-offset-4 hover:underline">
+            Terms
+          </Link>{" "}
+          and{" "}
+          <Link to="/privacy" className="text-foreground underline-offset-4 hover:underline">
+            Privacy Policy
+          </Link>
+          .
+        </p>
       </form>
 
       <p className="mt-6 border-t border-border pt-5 text-center text-xs text-muted-foreground">

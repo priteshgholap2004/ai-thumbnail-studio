@@ -16,66 +16,25 @@ Built with **MERN**, **Google Gemini**, **Hugging Face**, **Pollinations AI**, *
 
 # ✨ Features
 
-## 🎨 AI Thumbnail Generator
+## 🎨 Thumbnail Studio & Editor
 
-- Generate high-quality YouTube thumbnails
-- Multiple thumbnail styles
-- Aspect ratio selection
-- Live thumbnail preview
+- **AI Thumbnail Generator** — Gemini prompt refinement, Hugging Face FLUX generation, automatic Pollinations AI fallback, bounded provider timeouts, persistent `GenerationJob` stage tracking, and atomic credit reservation/refunds.
+- **Fabric.js Thumbnail Editor** — Custom text layers (`IText`), shape layers, local image & AI history overlays, visual template library (6 categories), in-browser smart **Background Remover**, **YouTube Preview Simulator** (Desktop, Mobile, Up Next light/dark), multi-format **Export** (`PNG`, `JPEG`, `WebP` up to `2×`), and automatic user-scoped `localStorage` draft saving.
+- **Overview Dashboard & Account Settings** — Real credit balance & generation capacity KPIs, recent creations, profile editing, password changes, and Light/Dark/System theme preferences.
 
-## 🤖 AI Prompt Enhancement
+## 🚀 Creator Tools
 
-- Google Gemini enhances user prompts
-- Better prompts produce higher-quality thumbnails
-- Optimized automatically before generation
+- **Creator Assistant & Content Package Generator** — Generate titles, SEO descriptions, SEO tags, or complete launch packages (titles, hooks, thumbnail text overlays, description, and tags).
+- **Brand Kit** — Save channel identity colors, signature font, and watermark logo for one-click styling inside the Editor and YouTube Preview.
+- **Content Planner** — Track upcoming videos across stages (`idea` → `published`), link generated thumbnails, and launch topics straight into AI generators.
+- **Improved History & A/B Comparison** — Star favorites, filter by style/aspect ratio/favorites, sort, batch select/delete, and compare any two thumbnails side by side or with an interactive split slider.
 
-## 🖼 Intelligent Image Generation
+## 🛡 Production Security & Monitoring
 
-Primary Provider
-
-- Hugging Face FLUX Models
-
-Automatic Fallback
-
-- Pollinations AI
-
-## ☁ Cloud Storage
-
-- Cloudinary image hosting
-- Fast delivery
-- Secure URLs
-- Optimized images
-
-## 👤 Authentication
-
-- Register with 6-digit Email OTP Verification (HMAC-SHA256 hashed, 5-minute TTL)
-- Login (enforces verified email server-side)
-- Logout
-- JWT Authentication (`httpOnly` cookie)
-- Protected Routes (`/workspace`, `/api/thumbnails`, `/api/creator`)
-- Forgot Password & Reset Password
-- Resend OTP cooldown & persistent rate limiting
-
-## 💳 Credits System
-
-- Credit-based thumbnail generation
-- Credit validation
-- User dashboard
-
-## 📚 Thumbnail History
-
-- View previous thumbnails
-- Search thumbnails
-- Delete thumbnails
-- Download thumbnails
-
-## 🚀 Creator Assistant
-
-Generate AI powered
-
-- Titles
-- Descriptions
-- SEO Tags
+- **Authentication** — 6-digit HMAC-SHA256 Email OTP verification via Gmail SMTP (`Nodemailer`), HTTP-only JWT cookies, forgot/reset password, and persistent login/OTP rate limiting.
+- **Security & RBAC** — Security response headers (`X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `HSTS` in production), NoSQL `$` operator sanitization, structured redacted error logging with `X-Request-Id`, and role-protected `/api/admin` telemetry.
+- **Admin Dashboard & API Monitoring** — 24-hour endpoint latency/error aggregation, live AI provider health cooldown badges, request log filtering, and user/credit administration.
+- **Legal Pages** — Public `/privacy` ([Privacy Policy]) and `/terms` ([Terms of Service]) pages.
 
 ---
 
@@ -83,9 +42,10 @@ Generate AI powered
 
 ## Frontend
 
-- React
-- Vite
-- Tailwind CSS
+- React (`19`)
+- Vite (`8`)
+- Tailwind CSS (`v4`)
+- Fabric.js (`v7`)
 - React Router
 - Axios
 - Framer Motion
@@ -100,7 +60,7 @@ Generate AI powered
 - Mongoose
 - JWT
 - Cookie Parser
-- Resend Email
+- Nodemailer (Gmail SMTP)
 
 ## AI Services
 
@@ -235,6 +195,9 @@ JWT_SECRET=
 JWT_EXPIRES_IN=7d
 CLIENT_URL=https://pngstudios.vercel.app
 
+# Optional: comma-separated origins for simultaneous local + production testing:
+# CLIENT_URL=http://localhost:5173,https://pngstudios.vercel.app
+
 GEMINI_API_KEY=
 HF_API_KEY=
 
@@ -242,23 +205,29 @@ CLOUDINARY_CLOUD_NAME=
 CLOUDINARY_API_KEY=
 CLOUDINARY_API_SECRET=
 
-RESEND_API_KEY=
-EMAIL_FROM=PNG Studios <no-reply@yourdomain.com>
+SMTP_USER=
+SMTP_PASS=
 EMAIL_OTP_SECRET=
 OTP_EXPIRY_MINUTES=5
 OTP_RESEND_COOLDOWN_SECONDS=60
 OTP_MAX_ATTEMPTS=5
 OTP_MAX_RESENDS_PER_HOUR=5
+
+AI_THUMBNAIL_LIMIT_15M=10
+AI_THUMBNAIL_LIMIT_DAILY=30
+AI_CREATOR_LIMIT_15M=20
+AI_CREATOR_LIMIT_DAILY=80
 ```
 
 > Generate a strong `EMAIL_OTP_SECRET` (minimum 16 characters, recommended 32+ random bytes), e.g.:
 > `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`
 
-### Resend Email Configuration
+### Gmail SMTP Configuration
 
-1. Create a Resend API key and set `RESEND_API_KEY` in `server/.env`.
-2. In production, verify your sending domain in the Resend dashboard (SPF/DKIM/DMARC) and set `EMAIL_FROM` to an address on that verified domain (for example, `PNG Studios <no-reply@yourdomain.com>`).
-3. In development without a verified domain, Resend's sandbox sender (`onboarding@resend.dev`) only delivers to your verified Resend account email.
+1. Enable **2-Step Verification** on the Google account you want to send from.
+2. Create a 16-character **Google App Password** for Mail (`Google Account → Security → 2-Step Verification → App passwords`).
+3. Set `SMTP_USER` to your Gmail address (e.g. `yourapp@gmail.com`) and `SMTP_PASS` to the 16-character App Password (without spaces) in `server/.env` and your hosting provider's environment variables.
+4. Nodemailer connects to `smtp.gmail.com` on port `465` (`secure: true`) and sends as `"PNG Studios" <SMTP_USER>` to any valid recipient email address.
 
 ### Existing User Migration
 
@@ -275,39 +244,61 @@ This sets `isEmailVerified: false` on legacy records without deleting users, cha
 
 # 🚀 API Features
 
-Authentication
+Authentication & Account
 
 - `POST /api/auth/register` — Register with 6-digit email OTP challenge
 - `POST /api/auth/verify-email` — Verify 6-digit OTP and activate account
 - `POST /api/auth/resend-otp` — Resend OTP with 60s cooldown & hourly rate limit
-- `POST /api/auth/login` / `POST /api/users/login` — Login (enforces email verification)
-- `POST /api/auth/logout` / `POST /api/users/logout` — Logout
-- `GET /api/auth/profile` / `GET /api/users/profile` — Current verified user profile
-- `POST /api/auth/forgot-password` / `POST /api/users/forgot-password` — Request password reset
-- `POST /api/auth/reset-password/:token` / `POST /api/users/reset-password/:token` — Reset password
+- `POST /api/users/login` — Login (enforces email verification + IP rate limiting)
+- `POST /api/users/logout` — Logout
+- `GET /api/users/profile` — Current verified user profile
+- `PATCH /api/users/profile` — Update display name
+- `POST /api/users/change-password` — Change authenticated password
+- `PATCH /api/users/brand-kit` — Save channel brand kit & logo
+- `POST /api/users/forgot-password` / `POST /api/users/reset-password/:token` — Password reset
 
-Thumbnail
+Thumbnail & Jobs
 
-- Generate Thumbnail
-- Thumbnail History
-- Delete Thumbnail
-- Download Thumbnail
+- `POST /api/thumbnails/generate` — Generate thumbnail with atomic credit reservation & idempotent `clientRequestId`
+- `GET /api/thumbnails/jobs/active` / `GET /api/thumbnails/jobs/:jobId` — Poll persistent generation job status
+- `GET /api/thumbnails` — User thumbnail history
+- `PATCH /api/thumbnails/:id/favorite` — Toggle favorite star
+- `DELETE /api/thumbnails/:id` — Delete thumbnail & Cloudinary asset
 
-Creator Assistant
+Creator Assistant & Content Planner
 
-- Generate Titles
-- Generate Descriptions
-- Generate SEO Tags
+- `POST /api/creator/titles`, `/description`, `/tags`, `/enhance-prompt`, `/package` — Protected AI tools with per-user/per-IP quotas
+- `GET /api/planner`, `POST /api/planner`, `PATCH /api/planner/:id`, `DELETE /api/planner/:id` — Content planner CRUD
+
+Admin & Monitoring (requires `role: "admin"`)
+
+- `GET /api/admin/overview` — System counts, 24h API traffic summary, and AI provider health
+- `GET /api/admin/usage` — Recent API request telemetry logs
+- `GET /api/admin/users`, `PATCH /api/admin/users/:id/credits`, `PATCH /api/admin/users/:id/role` — User & credit administration
+
+---
+
+# 🧪 Automated Tests & Checks
+
+```bash
+# Backend security, RBAC, monitoring, and controller suites
+cd server
+npm test
+
+# Frontend utility, lint, and production build checks
+cd ../client
+npm test
+npm run lint
+npm run build
+```
 
 ---
 
 # 🎯 Future Improvements
 
-- Thumbnail Quality Scoring
-- More AI Models
-- Custom Templates
-- Team Collaboration
-- Image Editing
+- Additional AI Image Models & Fine-tuned Styles
+- Custom Shared Team Workspaces
+- Multi-account Channel Analytics Sync
 
 ---
 

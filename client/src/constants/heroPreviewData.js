@@ -6,22 +6,20 @@ const heroPreviewData = [
   {
     prompt: "Build Full Stack with MERN",
     style: "Modern Creator",
+    sampleTitle: "How to Build & Deploy a Full-Stack MERN App Step by Step",
     image: hero1,
-    time: "4.2 sec",
   },
-
   {
     prompt: "Master React in 30 Days",
-    style: "Neon Tech",
+    style: "Tech & Coding",
+    sampleTitle: "The 30-Day React Roadmap: Hooks, State, and Real Projects",
     image: hero2,
-    time: "3.8 sec",
   },
-
   {
     prompt: "Node.js Backend Complete Guide",
-    style: "Cyberpunk",
+    style: "Dark Theme",
+    sampleTitle: "Node.js & Express Architecture: Production API Guide",
     image: hero3,
-    time: "4.5 sec",
   },
 ];
 

@@ -15,7 +15,7 @@ export const testEmail = asyncHandler(async (req, res) => {
     subject: "AI Thumbnail Studio Test Email",
     html: `
       <h2>Email Service Working</h2>
-      <p>Your Resend integration is working correctly.</p>
+      <p>Your Gmail SMTP email integration is working correctly.</p>
       <p>This email was sent from your AI Thumbnail Studio backend.</p>
     `,
   });

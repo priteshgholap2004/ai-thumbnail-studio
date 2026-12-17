@@ -7,6 +7,8 @@ import VerifyEmail from "../pages/VerifyEmail";
 import Workspace from "../pages/Workspace";
 import ForgotPassword from "../pages/ForgotPassword";
 import ResetPassword from "../pages/ResetPassword";
+import PrivacyPolicy from "../pages/PrivacyPolicy";
+import TermsOfService from "../pages/TermsOfService";
 
 import ProtectedRoute from "./ProtectedRoute";
 import PublicRoute from "./PublicRoute";
@@ -72,6 +74,9 @@ const AppRoutes = () => {
             </ProtectedRoute>
           }
         />
+
+        <Route path="/privacy" element={<PrivacyPolicy />} />
+        <Route path="/terms" element={<TermsOfService />} />
 
         <Route path="*" element={<NotFound />} />
       </Routes>

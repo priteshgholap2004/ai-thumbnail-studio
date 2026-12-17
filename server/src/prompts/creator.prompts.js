@@ -107,3 +107,19 @@ Requirements:
 Prompt:
 ${prompt}
 `;
+
+export const contentPackagePrompt = (topic) => `
+You are an expert YouTube content strategist.
+
+Create a complete launch content package for the following video topic:
+${topic}
+
+Return ONLY valid raw JSON (no markdown code fences, no commentary) with this exact shape:
+{
+  "titles": ["Title 1 (max 60 chars)", "Title 2", "Title 3", "Title 4", "Title 5"],
+  "hooks": ["First 15-second spoken hook 1", "Spoken hook 2", "Spoken hook 3"],
+  "thumbnailTextSuggestions": ["2-4 WORD OVERLAY 1", "OVERLAY 2", "OVERLAY 3"],
+  "description": "Concise 120-150 word YouTube video description with natural keywords and 5 hashtags at the end.",
+  "tags": ["tag 1", "tag 2", "tag 3", "tag 4", "tag 5", "tag 6", "tag 7", "tag 8", "tag 9", "tag 10", "tag 11", "tag 12"]
+}
+`;

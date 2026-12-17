@@ -3,7 +3,7 @@ import { Sparkles, Copy, Check } from "lucide-react";
 import toast from "react-hot-toast";
 import AssistantCard from "./AssistantCard";
 import Button from "../../ui/Button";
-import { ErrorState } from "../../shared/States";
+import { AssistantSkeleton, EmptyState, ErrorState } from "../../shared/States";
 import { useCreator } from "../../../context/creatorStore";
 import { useThumbnail } from "../../../context/thumbnailStore";
 
@@ -74,7 +74,9 @@ const TitleGenerator = () => {
         </p>
       )}
 
-      {titlesError && !titlesLoading && (
+      {titlesLoading ? (
+        <AssistantSkeleton rows={4} />
+      ) : titlesError ? (
         <ErrorState
           title={titlesError.title}
           description={titlesError.message}
@@ -83,9 +85,7 @@ const TitleGenerator = () => {
           onRetry={titlesError.retryable && prompt.trim() ? handleGenerate : undefined}
           className="mt-4 py-6"
         />
-      )}
-
-      {titles.length > 0 && (
+      ) : titles.length > 0 ? (
         <div className="mt-5 space-y-2">
           {titles.map((title, index) => (
             <div
@@ -116,6 +116,13 @@ const TitleGenerator = () => {
             </div>
           ))}
         </div>
+      ) : (
+        <EmptyState
+          icon={Sparkles}
+          title="No titles generated yet"
+          description="Enter your video topic above and click Generate titles for five YouTube title options."
+          className="mt-5 py-8"
+        />
       )}
     </AssistantCard>
   );

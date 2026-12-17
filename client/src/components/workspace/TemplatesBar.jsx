@@ -54,7 +54,7 @@ const TemplatesBar = ({ onSelect }) => {
             key={template.title}
             type="button"
             onClick={() => onSelect(template.prompt)}
-            className="rounded-full border border-border bg-surface-subtle px-3 py-1 text-xs font-medium text-muted-foreground transition-colors duration-[var(--duration-fast)] hover:border-control-border hover:bg-surface-hover hover:text-foreground cursor-pointer"
+            className="min-h-[34px] rounded-full border border-border bg-surface-subtle px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors duration-[var(--duration-fast)] hover:border-control-border hover:bg-surface-hover hover:text-foreground sm:min-h-0 sm:py-1 cursor-pointer"
           >
             {template.title}
           </button>

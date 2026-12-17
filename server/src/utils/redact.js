@@ -1,16 +1,18 @@
 const SENSITIVE_KEY_PATTERN =
-  /pass(word)?|confirm|token|secret|cookie|authorization|api[_-]?key|credential|mongodb_uri|resend|cloudinary|hf_api/i;
+  /pass(word)?|confirm|token|secret|cookie|authorization|api[_-]?key|credential|mongodb_uri|smtp|cloudinary|hf_api/i;
 
 export function redactString(input) {
   if (typeof input !== "string") return input;
 
   return input
     .replace(/Bearer\s+[A-Za-z0-9\-._~+/]+=*/gi, "Bearer [REDACTED]")
-    .replace(/(mongodb(?:\+srv)?:\/\/)([^:@\s]+):([^@\s]+)@/gi, "$1[REDACTED]:[REDACTED]@")
+    .replace(
+      /(mongodb(?:\+srv)?:\/\/)([^:@\s]+):([^@\s]+)@/gi,
+      "$1[REDACTED]:[REDACTED]@"
+    )
     .replace(/([?&](?:key|api_key|token|secret)=)[^&\s]+/gi, "$1[REDACTED]")
     .replace(/(AIza[0-9A-Za-z_-]{10,})/g, "[REDACTED_GOOGLE_KEY]")
-    .replace(/(hf_[0-9A-Za-z]{10,})/g, "[REDACTED_HF_KEY]")
-    .replace(/(re_[0-9A-Za-z_]{10,})/g, "[REDACTED_RESEND_KEY]");
+    .replace(/(hf_[0-9A-Za-z]{10,})/g, "[REDACTED_HF_KEY]");
 }
 
 export function redactValue(value, depth = 0, seen = new WeakSet()) {
@@ -32,7 +34,9 @@ export function redactValue(value, depth = 0, seen = new WeakSet()) {
       code: value.code,
       status: value.status || value.statusCode,
       stack: redactString(value.stack || ""),
-      ...(value.cause ? { cause: redactValue(value.cause, depth + 1, seen) } : {}),
+      ...(value.cause
+        ? { cause: redactValue(value.cause, depth + 1, seen) }
+        : {}),
     };
   }
 

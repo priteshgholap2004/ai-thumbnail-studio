@@ -8,6 +8,7 @@ import { sendEmail } from "../services/email.service.js";
 import { AppError } from "../utils/AppError.js";
 import { ERROR_CODES } from "../utils/errorCodes.js";
 import { redactValue } from "../utils/redact.js";
+import { consumeRateLimit, getClientIp } from "../utils/rateLimiter.js";
 import {
   initiateExistingUserVerification,
   registerWithOtp,
@@ -32,6 +33,15 @@ export const loginUser = asyncHandler(async (req, res) => {
       "Email and password are required"
     );
   }
+
+  const ip = getClientIp(req);
+  await consumeRateLimit({
+    key: `login:ip:${ip}`,
+    limit: 25,
+    windowMs: 15 * 60 * 1000,
+    errorCode: ERROR_CODES.RATE_LIMITED,
+    errorMessage: "Too many login attempts. Please wait a few minutes and try again.",
+  });
 
   const user = await User.findOne({ email: email.trim().toLowerCase() });
   if (!user) {
@@ -73,6 +83,7 @@ export const loginUser = asyncHandler(async (req, res) => {
         name: user.name,
         email: user.email,
         credits: user.credits,
+        role: user.role || "user",
         isEmailVerified: user.isEmailVerified,
       },
     });
@@ -87,6 +98,192 @@ export const getProfile = asyncHandler(async (req, res) => {
 
   return res.status(200).json({
     success: true,
+    user,
+  });
+});
+
+export const updateProfile = asyncHandler(async (req, res) => {
+  const rawName = typeof req.body?.name === "string" ? req.body.name.trim() : "";
+
+  if (!rawName) {
+    throw new AppError(400, ERROR_CODES.VALIDATION_ERROR, "Full name is required.");
+  }
+  if (rawName.length < 2 || rawName.length > 60) {
+    throw new AppError(
+      400,
+      ERROR_CODES.VALIDATION_ERROR,
+      "Full name must be between 2 and 60 characters."
+    );
+  }
+
+  const user = await User.findByIdAndUpdate(
+    req.user.userId,
+    { $set: { name: rawName } },
+    { new: true }
+  ).select("-password");
+
+  if (!user) {
+    throw new AppError(404, ERROR_CODES.NOT_FOUND, "User not found");
+  }
+
+  return res.status(200).json({
+    success: true,
+    message: "Profile updated successfully.",
+    user,
+  });
+});
+
+export const changePassword = asyncHandler(async (req, res) => {
+  const { currentPassword, newPassword, confirmPassword } = req.body || {};
+
+  if (!currentPassword || !newPassword || !confirmPassword) {
+    throw new AppError(
+      400,
+      ERROR_CODES.VALIDATION_ERROR,
+      "All password fields are required."
+    );
+  }
+
+  if (String(newPassword).length < 8) {
+    throw new AppError(
+      400,
+      ERROR_CODES.VALIDATION_ERROR,
+      "New password must be at least 8 characters."
+    );
+  }
+
+  if (newPassword !== confirmPassword) {
+    throw new AppError(
+      400,
+      ERROR_CODES.VALIDATION_ERROR,
+      "New passwords do not match."
+    );
+  }
+
+  if (currentPassword === newPassword) {
+    throw new AppError(
+      400,
+      ERROR_CODES.VALIDATION_ERROR,
+      "New password must be different from your current password."
+    );
+  }
+
+  const user = await User.findById(req.user.userId);
+  if (!user) {
+    throw new AppError(404, ERROR_CODES.NOT_FOUND, "User not found");
+  }
+
+  const isMatch = await bcrypt.compare(currentPassword, user.password);
+  if (!isMatch) {
+    throw new AppError(
+      401,
+      ERROR_CODES.INVALID_CREDENTIALS,
+      "Current password is incorrect."
+    );
+  }
+
+  user.password = newPassword;
+  await user.save();
+
+  return res.status(200).json({
+    success: true,
+    message: "Password updated successfully.",
+  });
+});
+
+const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}$/;
+const SAFE_LOGO_DATA_URL_RE =
+  /^data:image\/(png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=]+$/;
+
+export const updateBrandKit = asyncHandler(async (req, res) => {
+  const {
+    channelName = "",
+    tagline = "",
+    primaryColor = "#18181b",
+    accentColor = "#38bdf8",
+    textColor = "#ffffff",
+    fontFamily = "Inter, system-ui, sans-serif",
+    logoDataUrl = "",
+  } = req.body || {};
+
+  const trimmedChannel = String(channelName).trim();
+  const trimmedTagline = String(tagline).trim();
+  const trimmedLogo = String(logoDataUrl || "").trim();
+
+  if (trimmedChannel.length > 60) {
+    throw new AppError(
+      400,
+      ERROR_CODES.VALIDATION_ERROR,
+      "Channel name must be 60 characters or fewer."
+    );
+  }
+  if (trimmedTagline.length > 120) {
+    throw new AppError(
+      400,
+      ERROR_CODES.VALIDATION_ERROR,
+      "Tagline must be 120 characters or fewer."
+    );
+  }
+
+  for (const [label, value] of [
+    ["Primary color", primaryColor],
+    ["Accent color", accentColor],
+    ["Text color", textColor],
+  ]) {
+    if (!HEX_COLOR_RE.test(String(value))) {
+      throw new AppError(
+        400,
+        ERROR_CODES.VALIDATION_ERROR,
+        `${label} must be a valid 6-digit hex color (e.g. #18181b).`
+      );
+    }
+  }
+
+  if (trimmedLogo) {
+    if (!SAFE_LOGO_DATA_URL_RE.test(trimmedLogo)) {
+      throw new AppError(
+        400,
+        ERROR_CODES.VALIDATION_ERROR,
+        "Brand logo must be a valid PNG, JPEG, or WebP image."
+      );
+    }
+    if (trimmedLogo.length > 350_000) {
+      throw new AppError(
+        400,
+        ERROR_CODES.VALIDATION_ERROR,
+        "Brand logo image is too large (max ~250KB)."
+      );
+    }
+  }
+
+  const user = await User.findByIdAndUpdate(
+    req.user.userId,
+    {
+      $set: {
+        brandKit: {
+          channelName: trimmedChannel,
+          tagline: trimmedTagline,
+          primaryColor,
+          accentColor,
+          textColor,
+          fontFamily: String(fontFamily || "Inter, system-ui, sans-serif").slice(
+            0,
+            100
+          ),
+          logoDataUrl: trimmedLogo,
+        },
+      },
+    },
+    { new: true }
+  ).select("-password");
+
+  if (!user) {
+    throw new AppError(404, ERROR_CODES.NOT_FOUND, "User not found");
+  }
+
+  return res.status(200).json({
+    success: true,
+    message: "Brand kit saved.",
     user,
   });
 });
@@ -111,6 +308,15 @@ export const forgotPassword = asyncHandler(async (req, res) => {
   if (!email?.trim()) {
     throw new AppError(400, ERROR_CODES.VALIDATION_ERROR, "Email is required");
   }
+
+  const ip = getClientIp(req);
+  await consumeRateLimit({
+    key: `forgot-pw:ip:${ip}`,
+    limit: 8,
+    windowMs: 15 * 60 * 1000,
+    errorCode: ERROR_CODES.RATE_LIMITED,
+    errorMessage: "Too many password reset requests. Please wait a few minutes.",
+  });
 
   const user = await User.findOne({ email: email.trim().toLowerCase() });
 
@@ -168,11 +374,7 @@ export const forgotPassword = asyncHandler(async (req, res) => {
     user.resetPasswordExpire = undefined;
     await user.save();
 
-    return res.status(200).json({
-      success: true,
-      message:
-        "Password reset is configured, but email delivery is currently restricted in this demo environment.",
-    });
+    throw emailError;
   }
 
   return res.status(200).json({

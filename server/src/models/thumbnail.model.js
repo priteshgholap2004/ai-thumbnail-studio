@@ -38,6 +38,11 @@ const thumbnailSchema = new mongoose.Schema({
       type: String,
       default: "16:9",
     },
+
+    isFavorite: {
+      type: Boolean,
+      default: false,
+    },
 },
 {
     timestamps: true,

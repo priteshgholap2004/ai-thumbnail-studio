@@ -1,11 +1,15 @@
 import { useState } from "react";
-import { X, Download, ImageOff } from "lucide-react";
+import { useNavigate } from "react-router-dom";
+import { X, Download, ImageOff, PenTool } from "lucide-react";
 import toast from "react-hot-toast";
 import Dialog from "../ui/Dialog";
 import Button from "../ui/Button";
 import Badge from "../ui/Badge";
+import { useThumbnail } from "../../context/thumbnailStore";
 
 const ImageModal = ({ image, open, onClose }) => {
+  const navigate = useNavigate();
+  const { setEditorTarget } = useThumbnail();
   const [downloading, setDownloading] = useState(false);
   const [failedUrl, setFailedUrl] = useState(null);
 
@@ -91,10 +95,23 @@ const ImageModal = ({ image, open, onClose }) => {
             )}
           </div>
 
-          <div className="mt-4 flex justify-end gap-2">
+          <div className="mt-4 flex flex-wrap justify-end gap-2">
             <Button variant="secondary" onClick={onClose}>
               Close
             </Button>
+            {!imgError && (
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  setEditorTarget(image);
+                  onClose();
+                  navigate("/workspace?section=editor");
+                }}
+              >
+                <PenTool size={15} strokeWidth={1.75} aria-hidden="true" />
+                <span>Edit in Studio</span>
+              </Button>
+            )}
             <Button
               variant="primary"
               loading={downloading}

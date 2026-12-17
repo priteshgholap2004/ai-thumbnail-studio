@@ -2,6 +2,12 @@ import { GoogleGenAI } from "@google/genai";
 import { AppError } from "../utils/AppError.js";
 import { ERROR_CODES } from "../utils/errorCodes.js";
 import { classifyError } from "../middleware/error.middleware.js";
+import { withTimeout } from "../utils/withTimeout.js";
+import {
+  clearProviderCooldown,
+  isProviderInCooldown,
+  markProviderCooldown,
+} from "../utils/providerHealth.js";
 
 const GEMINI_MODELS = [
   "gemini-flash-latest",
@@ -9,6 +15,10 @@ const GEMINI_MODELS = [
   "gemini-2.5-flash-lite",
   "gemini-2.0-flash",
 ];
+
+const PER_MODEL_TIMEOUT_MS = 10_000;
+const CREATOR_BUDGET_MS = 22_000;
+const ENHANCE_BUDGET_MS = 15_000;
 
 function getGeminiClient() {
   if (!process.env.GEMINI_API_KEY) {
@@ -23,7 +33,6 @@ function getGeminiClient() {
 
 function isRetryableModelFailure(err) {
   const classified = classifyError(err);
-  // Do not retry/fallback if region is unsupported or input/auth is invalid
   return (
     classified.code === ERROR_CODES.AI_PROVIDER_UNAVAILABLE ||
     classified.code === ERROR_CODES.AI_QUOTA_EXCEEDED ||
@@ -31,16 +40,40 @@ function isRetryableModelFailure(err) {
   );
 }
 
-async function callGemini(contents) {
+async function callGemini(contents, { totalBudgetMs = CREATOR_BUDGET_MS } = {}) {
+  if (isProviderInCooldown("gemini-region")) {
+    throw new AppError(
+      503,
+      ERROR_CODES.AI_REGION_UNSUPPORTED,
+      "The AI text service is currently unavailable from this server's region. Please try again later or contact support."
+    );
+  }
+
   const ai = getGeminiClient();
+  const startedAt = Date.now();
   let lastError = null;
 
   for (const model of GEMINI_MODELS) {
+    const elapsed = Date.now() - startedAt;
+    const remainingBudget = totalBudgetMs - elapsed;
+    if (remainingBudget <= 1000) {
+      break;
+    }
+
+    const stepTimeout = Math.min(PER_MODEL_TIMEOUT_MS, remainingBudget);
+
     try {
-      const response = await ai.models.generateContent({
-        model,
-        contents,
-      });
+      const response = await withTimeout(
+        (signal) =>
+          ai.models.generateContent({
+            model,
+            contents,
+            config: { abortSignal: signal },
+          }),
+        stepTimeout,
+        { label: "AI text service" }
+      );
+
       const text = response?.text?.trim();
       if (!text) {
         throw new AppError(
@@ -49,16 +82,29 @@ async function callGemini(contents) {
           "The AI service returned an empty response. Please try again."
         );
       }
+      clearProviderCooldown("gemini-region");
       return text;
     } catch (err) {
       lastError = err;
+      const classified = classifyError(err);
+      if (classified.code === ERROR_CODES.AI_REGION_UNSUPPORTED) {
+        markProviderCooldown("gemini-region", 120_000);
+        throw classified;
+      }
       if (!isRetryableModelFailure(err)) {
-        throw classifyError(err);
+        throw classified;
       }
     }
   }
 
-  throw classifyError(lastError);
+  throw classifyError(
+    lastError ||
+      new AppError(
+        504,
+        ERROR_CODES.AI_PROVIDER_UNAVAILABLE,
+        "The AI text service timed out. Please try again in a few moments."
+      )
+  );
 }
 
 export const enhancePrompt = async (prompt, style, aspectRatio) => {
@@ -109,9 +155,9 @@ export const enhancePrompt = async (prompt, style, aspectRatio) => {
     Return ONLY the final image generation prompt.
     `;
 
-  return await callGemini(instruction);
+  return await callGemini(instruction, { totalBudgetMs: ENHANCE_BUDGET_MS });
 };
 
 export const generateTitles = async (instruction) => {
-  return await callGemini(instruction);
+  return await callGemini(instruction, { totalBudgetMs: CREATOR_BUDGET_MS });
 };

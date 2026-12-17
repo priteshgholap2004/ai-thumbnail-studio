@@ -54,3 +54,27 @@ export const resetPassword = async (token, password, confirmPassword) => {
 
   return response.data;
 };
+
+export const updateProfileName = async (name) => {
+  const response = await api.patch("/users/profile", { name });
+  return response.data;
+};
+
+export const changeUserPassword = async ({
+  currentPassword,
+  newPassword,
+  confirmPassword,
+}) => {
+  const response = await api.post("/users/change-password", {
+    currentPassword,
+    newPassword,
+    confirmPassword,
+  });
+
+  return response.data;
+};
+
+export const saveBrandKit = async (brandKit) => {
+  const response = await api.patch("/users/brand-kit", brandKit);
+  return response.data;
+};

@@ -23,6 +23,11 @@ const userSchema = new mongoose.Schema(
       type: Number,
       default: 10,
     },
+    role: {
+      type: String,
+      enum: ["user", "admin"],
+      default: "user",
+    },
     isEmailVerified: {
       type: Boolean,
       default: false,
@@ -36,6 +41,19 @@ const userSchema = new mongoose.Schema(
     },
     resetPasswordExpire: {
       type: Date,
+    },
+    brandKit: {
+      channelName: { type: String, trim: true, maxlength: 60, default: "" },
+      tagline: { type: String, trim: true, maxlength: 120, default: "" },
+      primaryColor: { type: String, trim: true, default: "#18181b" },
+      accentColor: { type: String, trim: true, default: "#38bdf8" },
+      textColor: { type: String, trim: true, default: "#ffffff" },
+      fontFamily: {
+        type: String,
+        trim: true,
+        default: "Inter, system-ui, sans-serif",
+      },
+      logoDataUrl: { type: String, default: "" },
     },
   },
   {
