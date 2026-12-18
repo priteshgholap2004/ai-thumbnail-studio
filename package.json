@@ -1,0 +1,8 @@
+{
+  "name": "ai-thumbnail-studio",
+  "private": true,
+  "scripts": {
+    "postinstall": "npm --prefix server install --omit=dev",
+    "start": "npm --prefix server start"
+  }
+}

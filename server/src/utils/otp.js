@@ -28,9 +28,9 @@ export function getOtpSecret() {
   const secret = process.env.EMAIL_OTP_SECRET;
   if (!secret || secret.trim().length < 16) {
     throw new AppError(
-      500,
-      ERROR_CODES.INTERNAL_ERROR,
-      "Email verification service is not properly configured."
+      503,
+      ERROR_CODES.EMAIL_SERVICE_ERROR,
+      "Email verification service is not configured on the server."
     );
   }
   return secret;

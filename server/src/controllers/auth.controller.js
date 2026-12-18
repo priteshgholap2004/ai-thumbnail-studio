@@ -578,7 +578,18 @@ export async function initiateExistingUserVerification(req, user) {
     now.getTime() + config.pendingTtlHours * HOUR_MS
   );
 
+  let createdVerificationDoc = null;
   if (existingChallenge) {
+    const prevSnapshot = {
+      otpDigest: existingChallenge.otpDigest,
+      otpExpiresAt: existingChallenge.otpExpiresAt,
+      failedAttempts: existingChallenge.failedAttempts,
+      lastOtpSentAt: existingChallenge.lastOtpSentAt,
+      resendCount: existingChallenge.resendCount,
+      resendWindowStart: existingChallenge.resendWindowStart,
+      expiresAt: existingChallenge.expiresAt,
+    };
+
     existingChallenge.otpDigest = otpDigest;
     existingChallenge.otpExpiresAt = otpExpiresAt;
     existingChallenge.failedAttempts = 0;
@@ -587,8 +598,20 @@ export async function initiateExistingUserVerification(req, user) {
     existingChallenge.resendWindowStart = resendWindowStart;
     existingChallenge.expiresAt = expiresAt;
     await existingChallenge.save();
+
+    try {
+      await sendVerificationEmail({
+        to: normalizedEmail,
+        otp,
+        expiryMinutes: config.expiryMinutes,
+      });
+    } catch (emailError) {
+      Object.assign(existingChallenge, prevSnapshot);
+      await existingChallenge.save().catch(() => {});
+      throw emailError;
+    }
   } else {
-    await EmailVerification.create({
+    createdVerificationDoc = await EmailVerification.create({
       userId: user._id,
       email: normalizedEmail,
       otpDigest,
@@ -599,13 +622,22 @@ export async function initiateExistingUserVerification(req, user) {
       resendWindowStart,
       expiresAt,
     });
-  }
 
-  await sendVerificationEmail({
-    to: normalizedEmail,
-    otp,
-    expiryMinutes: config.expiryMinutes,
-  });
+    try {
+      await sendVerificationEmail({
+        to: normalizedEmail,
+        otp,
+        expiryMinutes: config.expiryMinutes,
+      });
+    } catch (emailError) {
+      if (createdVerificationDoc?._id) {
+        await EmailVerification.deleteOne({ _id: createdVerificationDoc._id }).catch(
+          () => {}
+        );
+      }
+      throw emailError;
+    }
+  }
 
   throw new AppError(
     403,
