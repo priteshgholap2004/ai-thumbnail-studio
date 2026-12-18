@@ -20,6 +20,7 @@ export const EDITOR_TEMPLATES = [
   {
     id: "tech-bold-split",
     name: "Dev Crash Course",
+    tier: "standard",
     category: "Tech & Coding",
     aspectRatio: "16:9",
     description: "High-contrast headline stack with pill badge and accent bar.",
@@ -85,6 +86,7 @@ export const EDITOR_TEMPLATES = [
   {
     id: "minimal-creator-corner",
     name: "Minimal Studio Clean",
+    tier: "standard",
     category: "Minimal",
     aspectRatio: "16:9",
     description: "Clean editorial headline aligned bottom-left for AI photos.",
@@ -128,6 +130,7 @@ export const EDITOR_TEMPLATES = [
   {
     id: "finance-alert-card",
     name: "Finance Breakdown",
+    tier: "premium",
     category: "Finance",
     aspectRatio: "16:9",
     description: "Urgent contrast banner ideal for market updates and numbers.",
@@ -184,6 +187,7 @@ export const EDITOR_TEMPLATES = [
   {
     id: "podcast-episode-frame",
     name: "Podcast Episode",
+    tier: "premium",
     category: "Podcast",
     aspectRatio: "16:9",
     description: "Framed speaker space with bold episode badge and quote.",
@@ -228,6 +232,7 @@ export const EDITOR_TEMPLATES = [
   {
     id: "education-roadmap",
     name: "Step-by-Step Guide",
+    tier: "standard",
     category: "Education",
     aspectRatio: "16:9",
     description: "Numbered learning frame that boosts clarity in crowded feeds.",
@@ -281,6 +286,7 @@ export const EDITOR_TEMPLATES = [
   {
     id: "gaming-versus-frame",
     name: "Gaming Challenge",
+    tier: "standard",
     category: "Gaming",
     aspectRatio: "16:9",
     description: "Punchy angled banner with outlined high-impact display text.",

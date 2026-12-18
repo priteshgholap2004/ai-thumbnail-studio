@@ -41,7 +41,7 @@ const generationJobSchema = new mongoose.Schema(
         },
         status: {
             type: String,
-            enum: ["pending", "enhancing", "generating", "uploading", "completed", "failed"],
+            enum: ["pending", "generating", "uploading", "completed", "failed"],
             default: "pending",
             index: true,
         },
@@ -50,9 +50,21 @@ const generationJobSchema = new mongoose.Schema(
             default: 3,
             min: 0,
         },
+        creditsFinalized: {
+            type: Boolean,
+            default: false,
+        },
         creditsRefunded: {
             type: Boolean,
             default: false,
+        },
+        provider: {
+            type: String,
+            default: null,
+        },
+        model: {
+            type: String,
+            default: null,
         },
         thumbnail: {
             type: mongoose.Schema.Types.ObjectId,

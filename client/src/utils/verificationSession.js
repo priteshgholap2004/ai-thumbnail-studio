@@ -1,3 +1,5 @@
+import { sanitizeInternalRedirect } from "./checkoutRedirect";
+
 const PENDING_VERIFICATION_KEY = "png-studios-pending-verification";
 
 export function maskEmailClient(email) {
@@ -19,13 +21,16 @@ export function savePendingVerification({
   maskedEmail,
   resendCooldownSeconds = 60,
   mode = "register",
+  redirect = null,
 }) {
   if (!email) return;
+  const safeRedirect = sanitizeInternalRedirect(redirect);
   const payload = {
     email: email.trim().toLowerCase(),
     maskedEmail: maskedEmail || maskEmailClient(email),
     resendAvailableAt: Date.now() + resendCooldownSeconds * 1000,
     mode,
+    redirect: safeRedirect,
   };
   try {
     window.sessionStorage.setItem(
@@ -48,6 +53,7 @@ export function loadPendingVerification() {
       maskedEmail: parsed.maskedEmail || maskEmailClient(parsed.email),
       resendAvailableAt: Number(parsed.resendAvailableAt) || 0,
       mode: parsed.mode === "login" ? "login" : "register",
+      redirect: sanitizeInternalRedirect(parsed.redirect),
     };
   } catch {
     return null;

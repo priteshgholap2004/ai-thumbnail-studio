@@ -6,9 +6,11 @@ import {
   generateContentPackage,
 } from "../services/creator.service";
 import { CreatorContext } from "./creatorStore";
+import { useAuth } from "./authStore";
 import { normalizeApiError } from "../utils/errorNormalizer";
 
 export const CreatorProvider = ({ children }) => {
+  const { updateCredits } = useAuth();
   const [titles, setTitles] = useState([]);
   const [description, setDescription] = useState("");
   const [tags, setTags] = useState([]);
@@ -37,6 +39,7 @@ export const CreatorProvider = ({ children }) => {
       setTitlesError(null);
       const res = await generateTitles(prompt);
       setTitles(res.data || []);
+      if (typeof res?.credits === "number") updateCredits(res.credits);
       return res.data;
     } catch (err) {
       const normalized = normalizeApiError(err, "Failed to generate titles.");
@@ -56,6 +59,7 @@ export const CreatorProvider = ({ children }) => {
       setDescriptionError(null);
       const res = await generateDescription(prompt);
       setDescription(res.data || "");
+      if (typeof res?.credits === "number") updateCredits(res.credits);
       return res.data;
     } catch (err) {
       const normalized = normalizeApiError(
@@ -78,6 +82,7 @@ export const CreatorProvider = ({ children }) => {
       setTagsError(null);
       const res = await generateTags(prompt);
       setTags(res.data || []);
+      if (typeof res?.credits === "number") updateCredits(res.credits);
       return res.data;
     } catch (err) {
       const normalized = normalizeApiError(err, "Failed to generate tags.");
@@ -98,6 +103,7 @@ export const CreatorProvider = ({ children }) => {
       const res = await generateContentPackage(prompt);
       const pkg = res.data || null;
       setContentPackage(pkg);
+      if (typeof res?.credits === "number") updateCredits(res.credits);
       if (pkg?.titles?.length) setTitles(pkg.titles);
       if (pkg?.description) setDescription(pkg.description);
       if (pkg?.tags?.length) setTags(pkg.tags);

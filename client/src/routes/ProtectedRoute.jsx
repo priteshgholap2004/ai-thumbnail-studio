@@ -1,19 +1,27 @@
-import { Navigate } from "react-router-dom";
+import { Navigate, useLocation } from "react-router-dom";
 import { useAuth } from "../context/authStore";
 import Loader from "../components/common/Loader";
+import { sanitizeInternalRedirect } from "../utils/checkoutRedirect";
 
 const ProtectedRoute = ({ children }) => {
-    const { user, loading } = useAuth();
+  const { user, loading } = useAuth();
+  const location = useLocation();
 
-    if (loading) {
-        return <Loader />;
-    }
+  if (loading) {
+    return <Loader />;
+  }
 
-    if (!user) {
-        return <Navigate to="/login" replace />;
-    }
+  if (!user) {
+    const safeTarget = sanitizeInternalRedirect(
+      `${location.pathname}${location.search}`
+    );
+    const loginUrl = safeTarget
+      ? `/login?redirect=${encodeURIComponent(safeTarget)}`
+      : "/login";
+    return <Navigate to={loginUrl} replace />;
+  }
 
-    return children;
+  return children;
 };
 
 export default ProtectedRoute;

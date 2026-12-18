@@ -3,7 +3,7 @@ import api from "../api/axios";
 // Generate Thumbnail
 export const generateThumbnail = async (data) => {
     const response = await api.post("/thumbnails/generate", data, {
-        timeout: 110000,
+        timeout: 65000,
     });
     return response.data;
 };

@@ -6,6 +6,7 @@ import {
   LogOut,
   Menu,
   Settings,
+  Shield,
   UserCircle,
   X,
 } from "lucide-react";
@@ -387,6 +388,20 @@ const AppShell = ({
           <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
             <CreditIndicator credits={user?.credits} />
 
+            {onSelectSection && (
+              <button
+                type="button"
+                onClick={() => onSelectSection("billing")}
+                className={`hidden sm:inline-flex h-9 items-center rounded-[var(--radius-md)] border px-2.5 text-xs font-medium transition-colors cursor-pointer ${
+                  user?.plan && user.plan !== "free"
+                    ? "border-border bg-surface text-foreground hover:bg-surface-hover"
+                    : "border-foreground bg-primary text-primary-foreground hover:opacity-90"
+                }`}
+              >
+                {user?.plan && user.plan !== "free" ? "Manage plan" : "Upgrade"}
+              </button>
+            )}
+
             <ThemeToggle />
 
             <div ref={userMenuRef} className="relative">
@@ -422,6 +437,17 @@ const AppShell = ({
                   </div>
 
                   <div className="space-y-0.5 p-1">
+                    {user?.role === "admin" && (
+                      <Link
+                        to="/admin"
+                        role="menuitem"
+                        onClick={() => setUserMenuOpen(false)}
+                        className="flex w-full items-center gap-2 rounded-[var(--radius-sm)] px-2.5 py-2 text-left text-[13px] font-medium text-foreground transition-colors hover:bg-surface-hover cursor-pointer"
+                      >
+                        <Shield size={15} strokeWidth={1.75} aria-hidden="true" />
+                        <span>Admin Dashboard</span>
+                      </Link>
+                    )}
                     <button
                       type="button"
                       role="menuitem"

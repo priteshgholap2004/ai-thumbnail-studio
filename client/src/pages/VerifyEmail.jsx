@@ -15,10 +15,16 @@ import {
   maskEmailClient,
   savePendingVerification,
 } from "../utils/verificationSession";
+import { sanitizeInternalRedirect } from "../utils/checkoutRedirect";
 
 const OTP_LENGTH = 6;
 
 function resolveInitialPending(routeState, searchParams) {
+  const queryRedirect = sanitizeInternalRedirect(searchParams.get("redirect"));
+  const stateRedirect = sanitizeInternalRedirect(routeState?.redirect);
+  const stored = loadPendingVerification();
+  const redirect = queryRedirect || stateRedirect || stored?.redirect || null;
+
   const routeEmail = routeState?.email;
   if (routeEmail) {
     const resendCooldownSeconds =
@@ -33,6 +39,7 @@ function resolveInitialPending(routeState, searchParams) {
       maskedEmail,
       resendCooldownSeconds,
       mode,
+      redirect,
     });
 
     return {
@@ -40,14 +47,17 @@ function resolveInitialPending(routeState, searchParams) {
       maskedEmail,
       resendAvailableAt: Date.now() + resendCooldownSeconds * 1000,
       mode,
+      redirect,
     };
   }
 
-  const stored = loadPendingVerification();
   const queryEmail = searchParams.get("email")?.trim().toLowerCase();
   if (queryEmail && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(queryEmail)) {
     if (stored && stored.email === queryEmail) {
-      return stored;
+      return {
+        ...stored,
+        redirect: stored.redirect || redirect,
+      };
     }
     const maskedEmail = maskEmailClient(queryEmail);
     savePendingVerification({
@@ -55,12 +65,14 @@ function resolveInitialPending(routeState, searchParams) {
       maskedEmail,
       resendCooldownSeconds: 0,
       mode: "register",
+      redirect,
     });
     return {
       email: queryEmail,
       maskedEmail,
       resendAvailableAt: 0,
       mode: "register",
+      redirect,
     };
   }
 
@@ -217,9 +229,15 @@ const VerifyEmail = () => {
       toast.success(
         res.message || "Email verified successfully. You can now sign in."
       );
-      navigate("/login", {
+      const nextLoginUrl = pending.redirect
+        ? `/login?redirect=${encodeURIComponent(pending.redirect)}`
+        : "/login";
+      navigate(nextLoginUrl, {
         replace: true,
-        state: { verifiedEmail: pending.email },
+        state: {
+          verifiedEmail: pending.email,
+          redirect: pending.redirect || null,
+        },
       });
     } catch (error) {
       const normalized = normalizeApiError(
@@ -252,6 +270,7 @@ const VerifyEmail = () => {
         maskedEmail: res.email || pending.maskedEmail,
         resendCooldownSeconds: nextCooldown,
         mode: pending.mode,
+        redirect: pending.redirect,
       });
 
       setCooldown(nextCooldown);

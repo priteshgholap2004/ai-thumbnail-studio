@@ -42,7 +42,12 @@ const TermsOfService = () => {
                 3. Credits &amp; Service Quotas
               </h2>
               <p>
-                Thumbnail image generations deduct credits per completed request; credits reserved for failed generations are automatically refunded. Fair-use rate limits and daily quotas apply to protect upstream AI providers from abuse or disruption.
+                Monthly credits are valid for that particular monthly cycle only
+                and expire at the end of the cycle without rolling over.
+                Thumbnail image generations deduct credits per completed request;
+                credits reserved for failed generations are automatically refunded.
+                Fair-use rate limits and daily quotas apply to protect upstream AI
+                providers from abuse or disruption.
               </p>
             </section>
 

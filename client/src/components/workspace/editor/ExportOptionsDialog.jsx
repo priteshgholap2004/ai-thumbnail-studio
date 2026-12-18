@@ -1,7 +1,10 @@
 import { useState } from "react";
-import { Download, X } from "lucide-react";
+import { Download, Lock, X } from "lucide-react";
+import { useNavigate } from "react-router-dom";
 import Dialog from "../../ui/Dialog";
 import Button from "../../ui/Button";
+import { useAuth } from "../../../context/authStore";
+import { FEATURE_KEYS, hasFeature } from "../../../utils/entitlements";
 
 const FORMATS = [
   { id: "png", label: "PNG (Lossless)" },
@@ -10,9 +13,9 @@ const FORMATS = [
 ];
 
 const SCALES = [
-  { value: 1, label: "1× Standard" },
-  { value: 1.5, label: "1.5× High-res" },
-  { value: 2, label: "2× Ultra HD" },
+  { value: 1, label: "1× Standard", featureKey: null },
+  { value: 1.5, label: "1.5× High-res", featureKey: FEATURE_KEYS.HIGH_RES_EXPORT },
+  { value: 2, label: "2× Ultra HD", featureKey: FEATURE_KEYS.HIGH_RES_EXPORT },
 ];
 
 const ExportOptionsDialog = ({
@@ -22,14 +25,28 @@ const ExportOptionsDialog = ({
   defaultFilename = "png-studios-thumbnail",
   onExport,
 }) => {
+  const { user } = useAuth();
+  const navigate = useNavigate();
+  const canHighRes = hasFeature(user, FEATURE_KEYS.HIGH_RES_EXPORT);
+  const canCustomDims = hasFeature(user, FEATURE_KEYS.CUSTOM_EXPORT_DIMENSIONS);
+
   const [format, setFormat] = useState("png");
   const [scale, setScale] = useState(1);
+  const [useCustomWidth, setUseCustomWidth] = useState(false);
+  const [customWidth, setCustomWidth] = useState(
+    String(dimensions?.width || 1280)
+  );
   const [quality, setQuality] = useState(0.92);
   const [filename, setFilename] = useState(defaultFilename);
   const [exporting, setExporting] = useState(false);
 
-  const outWidth = Math.round((dimensions?.width || 1280) * scale);
-  const outHeight = Math.round((dimensions?.height || 720) * scale);
+  const baseW = dimensions?.width || 1280;
+  const baseH = dimensions?.height || 720;
+  const parsedCustomW = Math.min(3840, Math.max(320, Number(customWidth) || baseW));
+  const effectiveMultiplier =
+    useCustomWidth && canCustomDims ? parsedCustomW / baseW : scale;
+  const outWidth = Math.round(baseW * effectiveMultiplier);
+  const outHeight = Math.round(baseH * effectiveMultiplier);
 
   const handleConfirm = async (e) => {
     e.preventDefault();
@@ -38,7 +55,7 @@ const ExportOptionsDialog = ({
       setExporting(true);
       await onExport({
         format,
-        scale,
+        scale: effectiveMultiplier,
         quality: format === "png" ? 1 : quality,
         filename: filename.trim() || "png-studios-thumbnail",
       });
@@ -120,25 +137,99 @@ const ExportOptionsDialog = ({
 
         <div>
           <span className="mb-1.5 block text-[13px] font-medium text-foreground">
-            Resolution multiplier
+            Canvas resolution multiplier
           </span>
           <div className="grid grid-cols-3 gap-2">
-            {SCALES.map((s) => (
-              <button
-                key={s.value}
-                type="button"
-                onClick={() => setScale(s.value)}
-                aria-pressed={scale === s.value}
-                className={`rounded-[var(--radius-md)] border px-2.5 py-2 text-xs font-medium tabular-nums cursor-pointer ${
-                  scale === s.value
-                    ? "border-foreground bg-primary text-primary-foreground"
-                    : "border-border bg-surface text-muted-foreground hover:bg-surface-hover hover:text-foreground"
-                }`}
-              >
-                {s.label}
-              </button>
-            ))}
+            {SCALES.map((s) => {
+              const locked = Boolean(s.featureKey && !canHighRes);
+              return (
+                <button
+                  key={s.value}
+                  type="button"
+                  onClick={() => {
+                    if (locked) return;
+                    setUseCustomWidth(false);
+                    setScale(s.value);
+                  }}
+                  disabled={locked}
+                  aria-pressed={!useCustomWidth && scale === s.value}
+                  className={`inline-flex items-center justify-center gap-1 rounded-[var(--radius-md)] border px-2 py-2 text-xs font-medium tabular-nums ${
+                    locked
+                      ? "border-border bg-surface-subtle text-subtle-foreground opacity-70 cursor-not-allowed"
+                      : !useCustomWidth && scale === s.value
+                        ? "border-foreground bg-primary text-primary-foreground cursor-pointer"
+                        : "border-border bg-surface text-muted-foreground hover:bg-surface-hover hover:text-foreground cursor-pointer"
+                  }`}
+                >
+                  {locked && <Lock size={11} aria-hidden="true" />}
+                  <span>{s.label}</span>
+                </button>
+              );
+            })}
           </div>
+          {!canHighRes && (
+            <p className="mt-1.5 flex items-center justify-between text-[11px] text-muted-foreground">
+              <span>1.5× / 2× canvas exports require Creator plan.</span>
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  navigate("/checkout?plan=creator");
+                }}
+                className="font-semibold text-foreground underline underline-offset-2 cursor-pointer"
+              >
+                Upgrade
+              </button>
+            </p>
+          )}
+        </div>
+
+        <div className="rounded-[var(--radius-md)] border border-border bg-surface-subtle p-3 space-y-2">
+          <div className="flex items-center justify-between text-xs">
+            <span className="font-medium text-foreground">
+              Custom export width (Pro)
+            </span>
+            {canCustomDims ? (
+              <button
+                type="button"
+                onClick={() => setUseCustomWidth((v) => !v)}
+                className="text-xs font-medium underline underline-offset-2 text-foreground cursor-pointer"
+              >
+                {useCustomWidth ? "Use presets" : "Customize"}
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  navigate("/checkout?plan=pro");
+                }}
+                className="inline-flex items-center gap-1 text-[11px] font-medium text-foreground underline underline-offset-2 cursor-pointer"
+              >
+                <Lock size={11} aria-hidden="true" />
+                <span>Unlock Pro</span>
+              </button>
+            )}
+          </div>
+          {useCustomWidth && canCustomDims && (
+            <div className="flex items-center gap-2 text-xs">
+              <label htmlFor="export-custom-width" className="text-muted-foreground">
+                Width (px):
+              </label>
+              <input
+                id="export-custom-width"
+                type="number"
+                min="320"
+                max="3840"
+                value={customWidth}
+                onChange={(e) => setCustomWidth(e.target.value)}
+                className="h-8 w-28 rounded-[var(--radius-sm)] border border-control-border bg-surface px-2 text-xs tabular-nums text-foreground"
+              />
+              <span className="text-subtle-foreground tabular-nums">
+                → {outWidth} × {outHeight} px
+              </span>
+            </div>
+          )}
         </div>
 
         {format !== "png" && (

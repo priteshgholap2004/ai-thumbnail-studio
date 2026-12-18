@@ -3,6 +3,7 @@ import Hero from "../components/Hero";
 import WhyChoose from "../components/WhyChoose";
 import HowItWorks from "../components/HowItWorks";
 import Roadmap from "../components/Roadmap";
+import PricingSection from "../components/pricing/PricingSection";
 import CTA from "../components/CTA";
 
 const Home = () => {
@@ -11,6 +12,7 @@ const Home = () => {
       <Hero />
       <WhyChoose />
       <HowItWorks />
+      <PricingSection compact />
       <Roadmap />
       <CTA />
     </PublicLayout>

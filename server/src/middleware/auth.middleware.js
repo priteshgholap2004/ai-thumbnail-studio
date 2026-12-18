@@ -32,7 +32,7 @@ const authMiddleware = async (req, _res, next) => {
 
   try {
     const user = await User.findById(decoded.userId).select(
-      "_id role isEmailVerified"
+      "_id role isEmailVerified accountStatus plan entitlementPeriodEnd"
     );
 
     if (!user) {
@@ -41,6 +41,16 @@ const authMiddleware = async (req, _res, next) => {
           401,
           ERROR_CODES.INVALID_TOKEN,
           "Your session has expired. Please sign in again."
+        )
+      );
+    }
+
+    if (user.accountStatus === "suspended") {
+      return next(
+        new AppError(
+          403,
+          ERROR_CODES.FORBIDDEN,
+          "Your account has been suspended. Please contact support."
         )
       );
     }
@@ -58,6 +68,8 @@ const authMiddleware = async (req, _res, next) => {
     req.user = {
       ...decoded,
       role: user.role || "user",
+      plan: user.plan || "free",
+      entitlementPeriodEnd: user.entitlementPeriodEnd || null,
     };
     return next();
   } catch (err) {

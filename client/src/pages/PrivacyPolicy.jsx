@@ -42,7 +42,7 @@ const PrivacyPolicy = () => {
                 3. AI Generation &amp; Media Storage
               </h2>
               <p>
-                Prompts and topic descriptions you submit to AI Thumbnail and Creator Assistant tools are transmitted to configured third-party AI model providers (Google Gemini, Hugging Face Inference, and Pollinations AI) solely to generate your requested text and artwork. Saved thumbnails are hosted via Cloudinary under your account library until you delete them.
+                Prompts and topic descriptions you submit to AI Thumbnail and Creator Assistant tools are transmitted to configured third-party AI model providers (Groq AI, Google Gemini, and Cloudflare Workers AI) solely to generate your requested text and artwork. Saved thumbnails are hosted via Cloudinary under your account library until you delete them.
               </p>
             </section>
 

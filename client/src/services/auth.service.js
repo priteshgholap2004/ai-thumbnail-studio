@@ -78,3 +78,8 @@ export const saveBrandKit = async (brandKit) => {
   const response = await api.patch("/users/brand-kit", brandKit);
   return response.data;
 };
+
+export const saveBrandKits = async (brandKits) => {
+  const response = await api.patch("/users/brand-kits", { brandKits });
+  return response.data;
+};

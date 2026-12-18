@@ -1,6 +1,9 @@
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 
 import Home from "../pages/Home";
+import Pricing from "../pages/Pricing";
+import Checkout from "../pages/Checkout";
+import Admin from "../pages/Admin";
 import Login from "../pages/Login";
 import Register from "../pages/Register";
 import VerifyEmail from "../pages/VerifyEmail";
@@ -12,6 +15,7 @@ import TermsOfService from "../pages/TermsOfService";
 
 import ProtectedRoute from "./ProtectedRoute";
 import PublicRoute from "./PublicRoute";
+import AdminRoute from "./AdminRoute";
 
 import NotFound from "../pages/NotFound";
 
@@ -20,6 +24,7 @@ const AppRoutes = () => {
     <BrowserRouter>
       <Routes>
         <Route path="/" element={<Home />} />
+        <Route path="/pricing" element={<Pricing />} />
 
         <Route
           path="/login"
@@ -67,6 +72,15 @@ const AppRoutes = () => {
         />
 
         <Route
+          path="/checkout"
+          element={
+            <ProtectedRoute>
+              <Checkout />
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
           path="/workspace"
           element={
             <ProtectedRoute>
@@ -74,6 +88,27 @@ const AppRoutes = () => {
             </ProtectedRoute>
           }
         />
+
+        {[
+          "/admin",
+          "/admin/users",
+          "/admin/subscriptions",
+          "/admin/payments",
+          "/admin/credits",
+          "/admin/generations",
+          "/admin/audit-logs",
+          "/admin/settings",
+        ].map((adminPath) => (
+          <Route
+            key={adminPath}
+            path={adminPath}
+            element={
+              <AdminRoute>
+                <Admin />
+              </AdminRoute>
+            }
+          />
+        ))}
 
         <Route path="/privacy" element={<PrivacyPolicy />} />
         <Route path="/terms" element={<TermsOfService />} />

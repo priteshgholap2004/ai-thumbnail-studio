@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import {
   Calendar,
+  Clock,
   Image as ImageIcon,
   Pencil,
   Plus,
@@ -23,16 +24,19 @@ import {
 } from "../../services/planner.service";
 import { useThumbnail } from "../../context/thumbnailStore";
 import { normalizeApiError } from "../../utils/errorNormalizer";
-
-const STATUS_OPTIONS = [
-  { id: "idea", label: "Idea", variant: "neutral" },
-  { id: "scripting", label: "Scripting", variant: "info" },
-  { id: "thumbnail_ready", label: "Thumbnail Ready", variant: "warning" },
-  { id: "scheduled", label: "Scheduled", variant: "neutral" },
-  { id: "published", label: "Published", variant: "success" },
-];
+import {
+  buildPlannerPayload,
+  clearPlannerDraft,
+  EMPTY_PLANNER_FORM,
+  formatTagsToText,
+  loadPlannerDraft,
+  PLATFORM_OPTIONS,
+  savePlannerDraft,
+  STATUS_OPTIONS,
+} from "./plannerHelpers";
 
 const STATUS_MAP = Object.fromEntries(STATUS_OPTIONS.map((s) => [s.id, s]));
+const PLATFORM_MAP = Object.fromEntries(PLATFORM_OPTIONS.map((p) => [p.id, p]));
 
 function formatDateInput(value) {
   if (!value) return "";
@@ -41,15 +45,16 @@ function formatDateInput(value) {
   return d.toISOString().slice(0, 10);
 }
 
-function formatReadableDate(value) {
-  if (!value) return "Unscheduled";
+function formatReadableDate(value, timeValue = "") {
+  if (!value) return timeValue ? `Unscheduled (${timeValue})` : "Unscheduled";
   const d = new Date(value);
   if (Number.isNaN(d.getTime())) return "Unscheduled";
-  return d.toLocaleDateString(undefined, {
+  const dateStr = d.toLocaleDateString(undefined, {
     month: "short",
     day: "numeric",
     year: "numeric",
   });
+  return timeValue ? `${dateStr} · ${timeValue}` : dateStr;
 }
 
 const ContentPlanner = ({ onOpenGenerator, onOpenAssistant }) => {
@@ -62,12 +67,7 @@ const ContentPlanner = ({ onOpenGenerator, onOpenAssistant }) => {
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editingItem, setEditingItem] = useState(null);
-  const [formTitle, setFormTitle] = useState("");
-  const [formTopic, setFormTopic] = useState("");
-  const [formDate, setFormDate] = useState("");
-  const [formStatus, setFormStatus] = useState("idea");
-  const [formThumbId, setFormThumbId] = useState("");
-  const [formNotes, setFormNotes] = useState("");
+  const [formState, setFormState] = useState(EMPTY_PLANNER_FORM);
   const [formError, setFormError] = useState("");
   const [saving, setSaving] = useState(false);
 
@@ -108,48 +108,64 @@ const ContentPlanner = ({ onOpenGenerator, onOpenAssistant }) => {
     };
   }, []);
 
-  const openNewModal = () => {
-    setEditingItem(null);
-    setFormTitle("");
-    setFormTopic("");
-    setFormDate("");
-    setFormStatus("idea");
-    setFormThumbId("");
-    setFormNotes("");
-    setFormError("");
-    setModalOpen(true);
-  };
+  const handleCloseModal = useCallback(() => {
+    setModalOpen(false);
+  }, []);
 
-  const openEditModal = (item) => {
-    setEditingItem(item);
-    setFormTitle(item.title || "");
-    setFormTopic(item.topic || "");
-    setFormDate(formatDateInput(item.scheduledDate));
-    setFormStatus(item.status || "idea");
-    setFormThumbId(item.thumbnail?._id || "");
-    setFormNotes(item.notes || "");
+  const updateField = useCallback(
+    (field, value) => {
+      setFormState((prev) => {
+        const next = { ...prev, [field]: value };
+        if (!editingItem) {
+          savePlannerDraft(next);
+        }
+        return next;
+      });
+    },
+    [editingItem]
+  );
+
+  const openNewModal = useCallback(() => {
+    setEditingItem(null);
+    const savedDraft = loadPlannerDraft();
+    setFormState(savedDraft || EMPTY_PLANNER_FORM);
     setFormError("");
     setModalOpen(true);
-  };
+  }, []);
+
+  const openEditModal = useCallback((item) => {
+    setEditingItem(item);
+    setFormState({
+      title: item.title || "",
+      topic: item.topic || "",
+      description: item.description || "",
+      notes: item.notes || "",
+      tagsText: formatTagsToText(item.tags),
+      platform: item.platform || "youtube",
+      scheduledDate: formatDateInput(item.scheduledDate),
+      publishingTime: item.publishingTime || "",
+      status: item.status || "idea",
+      thumbnailId: item.thumbnail?._id || "",
+    });
+    setFormError("");
+    setModalOpen(true);
+  }, []);
+
+  const handleDiscardDraft = useCallback(() => {
+    clearPlannerDraft();
+    setFormState(EMPTY_PLANNER_FORM);
+    setFormError("");
+  }, []);
 
   const handleSave = async (e) => {
     e.preventDefault();
     if (saving) return;
 
-    const trimmedTitle = formTitle.trim();
-    if (!trimmedTitle) {
+    const payload = buildPlannerPayload(formState);
+    if (!payload.title) {
       setFormError("Video title is required.");
       return;
     }
-
-    const payload = {
-      title: trimmedTitle,
-      topic: formTopic.trim(),
-      scheduledDate: formDate || null,
-      status: formStatus,
-      thumbnailId: formThumbId || null,
-      notes: formNotes.trim(),
-    };
 
     try {
       setSaving(true);
@@ -163,6 +179,7 @@ const ContentPlanner = ({ onOpenGenerator, onOpenAssistant }) => {
       } else {
         const res = await createPlannerItem(payload);
         setItems((prev) => [res.data, ...prev]);
+        clearPlannerDraft();
         toast.success("Added video to content planner.");
       }
       setModalOpen(false);
@@ -275,7 +292,7 @@ const ContentPlanner = ({ onOpenGenerator, onOpenAssistant }) => {
           }
           description={
             items.length === 0
-              ? "Plan upcoming YouTube uploads, link generated thumbnails, and send video topics straight into AI tools."
+              ? "Plan upcoming uploads, attach descriptions and tags, link generated thumbnails, and send video topics straight into AI tools."
               : "Try another status filter or add a new planned video."
           }
           action={<Button onClick={openNewModal}>Plan your first video</Button>}
@@ -284,16 +301,30 @@ const ContentPlanner = ({ onOpenGenerator, onOpenAssistant }) => {
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
           {visibleItems.map((item) => {
             const statusMeta = STATUS_MAP[item.status] || STATUS_OPTIONS[0];
+            const platformMeta =
+              PLATFORM_MAP[item.platform] || PLATFORM_OPTIONS[0];
             return (
               <Card key={item._id} className="flex flex-col justify-between p-4">
                 <div className="space-y-3">
-                  <div className="flex items-start justify-between gap-2">
-                    <Badge variant={statusMeta.variant}>
-                      {statusMeta.label}
-                    </Badge>
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <Badge variant={statusMeta.variant}>
+                        {statusMeta.label}
+                      </Badge>
+                      <Badge variant="neutral">{platformMeta.label}</Badge>
+                    </div>
                     <span className="flex items-center gap-1 text-xs tabular-nums text-subtle-foreground">
-                      <Calendar size={12} aria-hidden="true" />
-                      <span>{formatReadableDate(item.scheduledDate)}</span>
+                      {item.publishingTime ? (
+                        <Clock size={12} aria-hidden="true" />
+                      ) : (
+                        <Calendar size={12} aria-hidden="true" />
+                      )}
+                      <span>
+                        {formatReadableDate(
+                          item.scheduledDate,
+                          item.publishingTime
+                        )}
+                      </span>
                     </span>
                   </div>
 
@@ -306,7 +337,25 @@ const ContentPlanner = ({ onOpenGenerator, onOpenAssistant }) => {
                         {item.topic}
                       </p>
                     )}
+                    {item.description && (
+                      <p className="mt-1.5 line-clamp-2 text-xs text-subtle-foreground">
+                        {item.description}
+                      </p>
+                    )}
                   </div>
+
+                  {Array.isArray(item.tags) && item.tags.length > 0 && (
+                    <div className="flex flex-wrap gap-1">
+                      {item.tags.slice(0, 5).map((tag) => (
+                        <span
+                          key={tag}
+                          className="rounded border border-border bg-surface-subtle px-1.5 py-0.5 text-[11px] text-muted-foreground"
+                        >
+                          #{tag}
+                        </span>
+                      ))}
+                    </div>
+                  )}
 
                   {item.thumbnail?.imageUrl && (
                     <div className="overflow-hidden rounded-lg border border-border bg-surface-subtle">
@@ -401,18 +450,26 @@ const ContentPlanner = ({ onOpenGenerator, onOpenAssistant }) => {
 
       <Dialog
         open={modalOpen}
-        onClose={() => setModalOpen(false)}
+        onClose={handleCloseModal}
         titleId="planner-modal-title"
-        maxWidthClass="max-w-lg"
+        maxWidthClass="max-w-xl"
         className="p-5 sm:p-6"
       >
         <div className="flex items-start justify-between gap-3 border-b border-border pb-3.5">
-          <h2 id="planner-modal-title" className="text-base font-semibold text-foreground">
-            {editingItem ? "Edit planned video" : "Plan new video"}
-          </h2>
+          <div>
+            <h2
+              id="planner-modal-title"
+              className="text-base font-semibold text-foreground"
+            >
+              {editingItem ? "Edit planned content" : "Schedule new content"}
+            </h2>
+            <p className="mt-0.5 text-xs text-muted-foreground">
+              Organize your title, topic, metadata, platform, and release timing.
+            </p>
+          </div>
           <button
             type="button"
-            onClick={() => setModalOpen(false)}
+            onClick={handleCloseModal}
             aria-label="Close planner dialog"
             className="inline-flex h-8 w-8 items-center justify-center rounded-[var(--radius-md)] border border-border bg-surface text-muted-foreground hover:bg-surface-hover hover:text-foreground cursor-pointer"
           >
@@ -429,43 +486,75 @@ const ContentPlanner = ({ onOpenGenerator, onOpenAssistant }) => {
         <form onSubmit={handleSave} className="mt-4 space-y-4">
           <Input
             id="planner-title"
-            label="Video title"
-            value={formTitle}
-            onChange={(e) => setFormTitle(e.target.value)}
+            label="Content title"
+            value={formState.title}
+            onChange={(e) => updateField("title", e.target.value)}
             maxLength={140}
             placeholder="e.g. Build a Full-Stack SaaS Dashboard"
           />
 
           <Textarea
             id="planner-topic"
-            label="Thumbnail & content prompt"
+            label="Video topic & thumbnail prompt"
             rows={2}
-            value={formTopic}
-            onChange={(e) => setFormTopic(e.target.value)}
+            value={formState.topic}
+            onChange={(e) => updateField("topic", e.target.value)}
             maxLength={1000}
             placeholder="Describe the core angle or thumbnail visual concept..."
           />
 
+          <Textarea
+            id="planner-description"
+            label="Description (optional)"
+            rows={2}
+            value={formState.description}
+            onChange={(e) => updateField("description", e.target.value)}
+            maxLength={2000}
+            placeholder="Draft your video description, hook, or timestamps..."
+          />
+
+          <Input
+            id="planner-tags"
+            label="Tags (comma-separated, optional)"
+            value={formState.tagsText}
+            onChange={(e) => updateField("tagsText", e.target.value)}
+            maxLength={300}
+            placeholder="e.g. youtube seo, thumbnail design, creator workflow"
+          />
+
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <Input
-              id="planner-date"
-              label="Target publish date"
-              type="date"
-              value={formDate}
-              onChange={(e) => setFormDate(e.target.value)}
-            />
+            <div>
+              <label
+                htmlFor="planner-platform"
+                className="mb-1.5 block text-[13px] font-medium text-foreground"
+              >
+                Platform
+              </label>
+              <select
+                id="planner-platform"
+                value={formState.platform}
+                onChange={(e) => updateField("platform", e.target.value)}
+                className="h-10 w-full rounded-[var(--radius-md)] border border-control-border bg-surface px-3 text-sm text-foreground cursor-pointer"
+              >
+                {PLATFORM_OPTIONS.map((pl) => (
+                  <option key={pl.id} value={pl.id}>
+                    {pl.label}
+                  </option>
+                ))}
+              </select>
+            </div>
 
             <div>
               <label
                 htmlFor="planner-status"
                 className="mb-1.5 block text-[13px] font-medium text-foreground"
               >
-                Workflow stage
+                Content status
               </label>
               <select
                 id="planner-status"
-                value={formStatus}
-                onChange={(e) => setFormStatus(e.target.value)}
+                value={formState.status}
+                onChange={(e) => updateField("status", e.target.value)}
                 className="h-10 w-full rounded-[var(--radius-md)] border border-control-border bg-surface px-3 text-sm text-foreground cursor-pointer"
               >
                 {STATUS_OPTIONS.map((st) => (
@@ -475,6 +564,24 @@ const ContentPlanner = ({ onOpenGenerator, onOpenAssistant }) => {
                 ))}
               </select>
             </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <Input
+              id="planner-date"
+              label="Publishing date"
+              type="date"
+              value={formState.scheduledDate}
+              onChange={(e) => updateField("scheduledDate", e.target.value)}
+            />
+
+            <Input
+              id="planner-time"
+              label="Publishing time (optional)"
+              type="time"
+              value={formState.publishingTime}
+              onChange={(e) => updateField("publishingTime", e.target.value)}
+            />
           </div>
 
           {history.length > 0 && (
@@ -487,8 +594,8 @@ const ContentPlanner = ({ onOpenGenerator, onOpenAssistant }) => {
               </label>
               <select
                 id="planner-thumb"
-                value={formThumbId}
-                onChange={(e) => setFormThumbId(e.target.value)}
+                value={formState.thumbnailId}
+                onChange={(e) => updateField("thumbnailId", e.target.value)}
                 className="h-10 w-full rounded-[var(--radius-md)] border border-control-border bg-surface px-3 text-sm text-foreground cursor-pointer"
               >
                 <option value="">None linked</option>
@@ -505,23 +612,42 @@ const ContentPlanner = ({ onOpenGenerator, onOpenAssistant }) => {
             id="planner-notes"
             label="Production notes (optional)"
             rows={2}
-            value={formNotes}
-            onChange={(e) => setFormNotes(e.target.value)}
+            value={formState.notes}
+            onChange={(e) => updateField("notes", e.target.value)}
             maxLength={1000}
             placeholder="Sponsor segment, B-roll reminders, call-to-action..."
           />
 
-          <div className="flex justify-end gap-2 pt-1">
-            <Button
-              type="button"
-              variant="secondary"
-              onClick={() => setModalOpen(false)}
-            >
-              Cancel
-            </Button>
-            <Button type="submit" loading={saving} disabled={saving}>
-              {saving ? "Saving..." : editingItem ? "Save changes" : "Add to planner"}
-            </Button>
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+            {!editingItem ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={handleDiscardDraft}
+              >
+                Clear draft
+              </Button>
+            ) : (
+              <span />
+            )}
+
+            <div className="flex justify-end gap-2">
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={handleCloseModal}
+              >
+                Cancel
+              </Button>
+              <Button type="submit" loading={saving} disabled={saving}>
+                {saving
+                  ? "Saving..."
+                  : editingItem
+                    ? "Save changes"
+                    : "Save schedule"}
+              </Button>
+            </div>
           </div>
         </form>
       </Dialog>

@@ -1,5 +1,5 @@
 const SENSITIVE_KEY_PATTERN =
-  /pass(word)?|confirm|token|secret|cookie|authorization|api[_-]?key|credential|mongodb_uri|smtp|cloudinary|hf_api/i;
+  /pass(word)?|confirm|token|secret|cookie|authorization|api[_-]?key|credential|mongodb_uri|smtp|cloudinary|hf_api|groq|cloudflare|account_?id/i;
 
 export function redactString(input) {
   if (typeof input !== "string") return input;
@@ -12,6 +12,7 @@ export function redactString(input) {
     )
     .replace(/([?&](?:key|api_key|token|secret)=)[^&\s]+/gi, "$1[REDACTED]")
     .replace(/(AIza[0-9A-Za-z_-]{10,})/g, "[REDACTED_GOOGLE_KEY]")
+    .replace(/(gsk_[0-9A-Za-z_-]{10,})/g, "[REDACTED_GROQ_KEY]")
     .replace(/(hf_[0-9A-Za-z]{10,})/g, "[REDACTED_HF_KEY]");
 }
 

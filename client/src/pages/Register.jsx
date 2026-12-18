@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { Mail, Lock, User, Eye, EyeOff, RefreshCw } from "lucide-react";
 import toast from "react-hot-toast";
 import { useAuth } from "../context/authStore";
@@ -11,8 +11,26 @@ import {
   maskEmailClient,
   savePendingVerification,
 } from "../utils/verificationSession";
+import {
+  extractCheckoutPlanFromRedirect,
+  sanitizeInternalRedirect,
+  saveCheckoutIntent,
+} from "../utils/checkoutRedirect";
 
 const Register = () => {
+  const location = useLocation();
+  const [searchParams] = useSearchParams();
+  const safeRedirect = sanitizeInternalRedirect(
+    searchParams.get("redirect") || location.state?.redirect || ""
+  );
+  const checkoutPlan = extractCheckoutPlanFromRedirect(safeRedirect);
+
+  useEffect(() => {
+    if (checkoutPlan) {
+      saveCheckoutIntent(checkoutPlan);
+    }
+  }, [checkoutPlan]);
+
   const [formData, setFormData] = useState({
     name: "",
     email: "",
@@ -103,18 +121,23 @@ const Register = () => {
         maskedEmail,
         resendCooldownSeconds,
         mode: "register",
+        redirect: safeRedirect,
       });
 
       toast.success(
         response.message || "Verification code sent to your email."
       );
 
-      navigate(`/verify-email?email=${encodeURIComponent(cleanEmail)}`, {
+      const verifyQuery = new URLSearchParams({ email: cleanEmail });
+      if (safeRedirect) verifyQuery.set("redirect", safeRedirect);
+
+      navigate(`/verify-email?${verifyQuery.toString()}`, {
         state: {
           email: cleanEmail,
           maskedEmail,
           resendCooldownSeconds,
           mode: "register",
+          redirect: safeRedirect,
         },
       });
     } catch (error) {
@@ -149,6 +172,16 @@ const Register = () => {
       backLabel="Back to home"
     >
       <form onSubmit={handleSubmit} noValidate className="space-y-4">
+        {checkoutPlan && (
+          <div className="rounded-[var(--radius-md)] border border-border bg-surface-subtle px-3.5 py-2.5 text-xs text-muted-foreground">
+            Create and verify your account to continue to your{" "}
+            <strong className="capitalize text-foreground">
+              {checkoutPlan}
+            </strong>{" "}
+            plan checkout.
+          </div>
+        )}
+
         {formError && (
           <div
             role="alert"
@@ -181,7 +214,7 @@ const Register = () => {
                   <Link
                     to={`/verify-email?email=${encodeURIComponent(
                       formData.email.trim().toLowerCase()
-                    )}`}
+                    )}${safeRedirect ? `&redirect=${encodeURIComponent(safeRedirect)}` : ""}`}
                     className="text-xs font-medium text-foreground underline underline-offset-4"
                   >
                     Enter existing code
@@ -304,7 +337,11 @@ const Register = () => {
       <p className="mt-6 border-t border-border pt-5 text-center text-xs text-muted-foreground">
         Already have an account?{" "}
         <Link
-          to="/login"
+          to={
+            safeRedirect
+              ? `/login?redirect=${encodeURIComponent(safeRedirect)}`
+              : "/login"
+          }
           className="font-medium text-foreground underline-offset-4 hover:underline"
         >
           Sign in

@@ -3,10 +3,26 @@ import { normalizeApiError } from "../utils/errorNormalizer";
 
 export const AUTH_EXPIRED_EVENT = "png-studios:auth-expired";
 
+const configuredApiUrl = String(import.meta.env.VITE_API_URL || "")
+  .trim()
+  .replace(/\/+$/, "");
+
+const isLocalBackendTarget =
+  !configuredApiUrl ||
+  configuredApiUrl.includes("localhost") ||
+  configuredApiUrl.includes("127.0.0.1");
+
+const apiBaseUrl =
+  import.meta.env.DEV && isLocalBackendTarget
+    ? "/api"
+    : configuredApiUrl
+      ? `${configuredApiUrl}/api`
+      : "/api";
+
 const api = axios.create({
-  baseURL: `${import.meta.env.VITE_API_URL}/api`,
+  baseURL: apiBaseUrl,
   withCredentials: true,
-  timeout: 90000,
+  timeout: 30000,
 });
 
 api.interceptors.response.use(

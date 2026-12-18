@@ -1,12 +1,15 @@
 import { useRef, useState } from "react";
-import { Palette, Trash2, Upload } from "lucide-react";
+import { Palette, Plus, Trash2, Upload } from "lucide-react";
 import toast from "react-hot-toast";
 import Card from "../ui/Card";
+import Badge from "../ui/Badge";
 import Button from "../ui/Button";
 import { Input } from "../ui/Input";
+import UpgradeFeatureGate from "../shared/UpgradeFeatureGate";
 import { useAuth } from "../../context/authStore";
-import { saveBrandKit } from "../../services/auth.service";
+import { saveBrandKit, saveBrandKits } from "../../services/auth.service";
 import { normalizeApiError } from "../../utils/errorNormalizer";
+import { FEATURE_KEYS, hasFeature } from "../../utils/entitlements";
 
 const BRAND_FONTS = [
   "Inter, system-ui, sans-serif",
@@ -17,11 +20,31 @@ const BRAND_FONTS = [
 
 const BrandKitPanel = ({ onOpenEditor }) => {
   const { user, updateUser } = useAuth();
-  const initialKit = user?.brandKit || {};
+  const canUseBrandKit = hasFeature(user, FEATURE_KEYS.BRAND_KIT);
+  const canUseMultiKits = hasFeature(user, FEATURE_KEYS.MULTIPLE_BRAND_KITS);
 
-  const [channelName, setChannelName] = useState(
-    initialKit.channelName || user?.name || ""
-  );
+  const storedKits =
+    Array.isArray(user?.brandKits) && user.brandKits.length > 0
+      ? user.brandKits
+      : [
+          {
+            id: "kit_1",
+            channelName: user?.brandKit?.channelName || user?.name || "",
+            tagline: user?.brandKit?.tagline || "",
+            primaryColor: user?.brandKit?.primaryColor || "#18181b",
+            accentColor: user?.brandKit?.accentColor || "#38bdf8",
+            textColor: user?.brandKit?.textColor || "#ffffff",
+            fontFamily: user?.brandKit?.fontFamily || BRAND_FONTS[0],
+            logoDataUrl: user?.brandKit?.logoDataUrl || "",
+          },
+        ];
+
+  const [kits, setKits] = useState(storedKits);
+  const [activeKitIdx, setActiveKitIdx] = useState(0);
+
+  const initialKit = kits[activeKitIdx] || storedKits[0] || {};
+
+  const [channelName, setChannelName] = useState(initialKit.channelName || "");
   const [tagline, setTagline] = useState(initialKit.tagline || "");
   const [primaryColor, setPrimaryColor] = useState(
     initialKit.primaryColor || "#18181b"
@@ -41,6 +64,43 @@ const BrandKitPanel = ({ onOpenEditor }) => {
   const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
   const logoInputRef = useRef(null);
+
+  const selectKitSlot = (idx) => {
+    const target = kits[idx];
+    if (!target) return;
+    setActiveKitIdx(idx);
+    setChannelName(target.channelName || "");
+    setTagline(target.tagline || "");
+    setPrimaryColor(target.primaryColor || "#18181b");
+    setAccentColor(target.accentColor || "#38bdf8");
+    setTextColor(target.textColor || "#ffffff");
+    setFontFamily(target.fontFamily || BRAND_FONTS[0]);
+    setLogoDataUrl(target.logoDataUrl || "");
+  };
+
+  const handleAddNewKit = () => {
+    if (!canUseMultiKits || kits.length >= 5) return;
+    const newKit = {
+      id: `kit_${Date.now()}`,
+      channelName: `Channel ${kits.length + 1}`,
+      tagline: "",
+      primaryColor: "#18181b",
+      accentColor: "#38bdf8",
+      textColor: "#ffffff",
+      fontFamily: BRAND_FONTS[0],
+      logoDataUrl: "",
+    };
+    const next = [...kits, newKit];
+    setKits(next);
+    setActiveKitIdx(next.length - 1);
+    setChannelName(newKit.channelName);
+    setTagline(newKit.tagline);
+    setPrimaryColor(newKit.primaryColor);
+    setAccentColor(newKit.accentColor);
+    setTextColor(newKit.textColor);
+    setFontFamily(newKit.fontFamily);
+    setLogoDataUrl("");
+  };
 
   const handleLogoUpload = (e) => {
     const file = e.target.files?.[0];
@@ -65,24 +125,35 @@ const BrandKitPanel = ({ onOpenEditor }) => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (saving) return;
+    if (saving || !canUseBrandKit) return;
+
+    const currentPayload = {
+      id: kits[activeKitIdx]?.id || "kit_1",
+      channelName: channelName.trim(),
+      tagline: tagline.trim(),
+      primaryColor,
+      accentColor,
+      textColor,
+      fontFamily,
+      logoDataUrl,
+    };
 
     try {
       setSaving(true);
       setErrorMsg("");
-      const res = await saveBrandKit({
-        channelName: channelName.trim(),
-        tagline: tagline.trim(),
-        primaryColor,
-        accentColor,
-        textColor,
-        fontFamily,
-        logoDataUrl,
-      });
-      if (res?.user) {
-        updateUser(res.user);
+      if (canUseMultiKits) {
+        const nextKits = kits.map((k, idx) =>
+          idx === activeKitIdx ? currentPayload : k
+        );
+        const res = await saveBrandKits(nextKits);
+        setKits(nextKits);
+        if (res?.user) updateUser(res.user);
+        toast.success("Channel brand kits saved.");
+      } else {
+        const res = await saveBrandKit(currentPayload);
+        if (res?.user) updateUser(res.user);
+        toast.success("Brand kit saved to your account.");
       }
-      toast.success("Brand kit saved to your account.");
     } catch (err) {
       const normalized = normalizeApiError(err, "Failed to save brand kit.");
       setErrorMsg(normalized.message);
@@ -92,21 +163,63 @@ const BrandKitPanel = ({ onOpenEditor }) => {
   };
 
   return (
-    <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start">
-      <Card className="p-5 sm:p-6">
-        <div className="flex items-start gap-3 border-b border-border pb-4">
-          <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-[var(--radius-md)] border border-border bg-surface-subtle text-foreground">
-            <Palette size={17} strokeWidth={1.75} aria-hidden="true" />
+    <div className="space-y-4">
+      {!canUseBrandKit && (
+        <UpgradeFeatureGate featureKey={FEATURE_KEYS.BRAND_KIT} />
+      )}
+
+      {canUseBrandKit && !canUseMultiKits && (
+        <UpgradeFeatureGate featureKey={FEATURE_KEYS.MULTIPLE_BRAND_KITS} compact />
+      )}
+
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start">
+        <Card className="p-5 sm:p-6">
+          <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border pb-4">
+            <div className="flex items-start gap-3">
+              <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-[var(--radius-md)] border border-border bg-surface-subtle text-foreground">
+                <Palette size={17} strokeWidth={1.75} aria-hidden="true" />
+              </div>
+              <div>
+                <h2 className="text-base font-semibold text-foreground">
+                  Channel Brand Kit
+                </h2>
+                <p className="mt-0.5 text-xs text-muted-foreground">
+                  Save channel colors, fonts, and watermark logo for one-click editor application.
+                </p>
+              </div>
+            </div>
+            {canUseMultiKits && <Badge variant="info">Pro · {kits.length}/5 Kits</Badge>}
           </div>
-          <div>
-            <h2 className="text-base font-semibold text-foreground">
-              Channel Brand Identity
-            </h2>
-            <p className="mt-0.5 text-xs text-muted-foreground">
-              Save your channel name, signature colors, typography, and logo for one-click use inside the Thumbnail Editor and YouTube Preview.
-            </p>
-          </div>
-        </div>
+
+          {canUseMultiKits && (
+            <div className="mt-4 flex flex-wrap items-center gap-1.5 border-b border-border pb-3">
+              {kits.map((k, idx) => (
+                <button
+                  key={k.id || idx}
+                  type="button"
+                  onClick={() => selectKitSlot(idx)}
+                  className={`rounded-[var(--radius-sm)] border px-2.5 py-1 text-xs font-medium cursor-pointer ${
+                    idx === activeKitIdx
+                      ? "border-foreground bg-primary text-primary-foreground"
+                      : "border-border bg-surface text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  {k.channelName || `Kit ${idx + 1}`}
+                </button>
+              ))}
+              {kits.length < 5 && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={handleAddNewKit}
+                >
+                  <Plus size={13} aria-hidden="true" />
+                  <span>Add kit</span>
+                </Button>
+              )}
+            </div>
+          )}
 
         {errorMsg && (
           <div
@@ -265,8 +378,16 @@ const BrandKitPanel = ({ onOpenEditor }) => {
                 Open Thumbnail Editor
               </Button>
             )}
-            <Button type="submit" loading={saving} disabled={saving}>
-              {saving ? "Saving..." : "Save brand kit"}
+            <Button
+              type="submit"
+              loading={saving}
+              disabled={saving || !canUseBrandKit}
+            >
+              {saving
+                ? "Saving..."
+                : !canUseBrandKit
+                  ? "Creator Plan Required"
+                  : "Save brand kit"}
             </Button>
           </div>
         </form>
@@ -311,6 +432,7 @@ const BrandKitPanel = ({ onOpenEditor }) => {
           </div>
         </div>
       </Card>
+      </div>
     </div>
   );
 };

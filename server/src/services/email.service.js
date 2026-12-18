@@ -1,6 +1,7 @@
 import nodemailer from "nodemailer";
 import { AppError } from "../utils/AppError.js";
 import { ERROR_CODES } from "../utils/errorCodes.js";
+import { resolvePrimaryClientUrl } from "../utils/clientUrl.js";
 
 const GMAIL_SMTP_CONFIG = Object.freeze({
   host: "smtp.gmail.com",
@@ -146,9 +147,7 @@ export const buildVerificationEmailTemplate = ({
   const safeOtp = String(otp).trim();
   const minutesLabel =
     expiryMinutes === 5 ? "five minutes" : `${expiryMinutes} minutes`;
-  const clientOrigin = (
-    process.env.CLIENT_URL || "https://pngstudios.vercel.app"
-  ).replace(/\/+$/, "");
+  const clientOrigin = resolvePrimaryClientUrl();
   const verifyUrl = `${clientOrigin}/verify-email${
     email ? `?email=${encodeURIComponent(email)}` : ""
   }`;

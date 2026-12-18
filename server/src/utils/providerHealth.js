@@ -24,7 +24,7 @@ export function clearProviderCooldown(providerName) {
 
 export function getProviderHealthStatus() {
   const now = Date.now();
-  const providers = ["huggingface", "gemini-region"];
+  const providers = ["groq", "cloudflare", "gemini", "gemini-region"];
   const status = {};
   for (const name of providers) {
     const until = cooldownUntil.get(name);

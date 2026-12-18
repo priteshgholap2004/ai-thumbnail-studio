@@ -9,9 +9,9 @@ import { generateTitles } from "./gemini.service.js";
 import { AppError } from "../utils/AppError.js";
 import { ERROR_CODES } from "../utils/errorCodes.js";
 
-export const generateTitlesService = async (prompt) => {
+export const generateTitlesService = async (prompt, options = {}) => {
   const instruction = titlePrompt(prompt);
-  const result = await generateTitles(instruction);
+  const result = await generateTitles(instruction, options);
 
   const titles = result
     .split("\n")
@@ -29,15 +29,15 @@ export const generateTitlesService = async (prompt) => {
   return titles;
 };
 
-export const generateDescriptionService = async (prompt) => {
+export const generateDescriptionService = async (prompt, options = {}) => {
   const instruction = descriptionPrompt(prompt);
-  const result = await generateTitles(instruction);
+  const result = await generateTitles(instruction, options);
   return result.trim();
 };
 
-export const generateTagsService = async (prompt) => {
+export const generateTagsService = async (prompt, options = {}) => {
   const instruction = tagsPrompt(prompt);
-  const result = await generateTitles(instruction);
+  const result = await generateTitles(instruction, options);
 
   const tags = result
     .split(",")
@@ -58,16 +58,17 @@ export const generateTagsService = async (prompt) => {
 export const generateEnhancedPromptService = async (
   prompt,
   style,
-  aspectRatio
+  aspectRatio,
+  options = {}
 ) => {
   const instruction = enhancePromptPrompt(prompt, style, aspectRatio);
-  const result = await generateTitles(instruction);
+  const result = await generateTitles(instruction, options);
   return result.trim();
 };
 
-export const generateContentPackageService = async (topic) => {
+export const generateContentPackageService = async (topic, options = {}) => {
   const instruction = contentPackagePrompt(topic);
-  const raw = await generateTitles(instruction);
+  const raw = await generateTitles(instruction, options);
   const cleaned = String(raw || "")
     .trim()
     .replace(/^```(?:json)?\s*/i, "")

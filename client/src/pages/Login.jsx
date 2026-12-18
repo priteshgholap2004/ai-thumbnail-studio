@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { Mail, Lock, Eye, EyeOff } from "lucide-react";
 import toast from "react-hot-toast";
 import { useAuth } from "../context/authStore";
@@ -11,9 +11,27 @@ import {
   maskEmailClient,
   savePendingVerification,
 } from "../utils/verificationSession";
+import {
+  extractCheckoutPlanFromRedirect,
+  resolvePostAuthDestination,
+  sanitizeInternalRedirect,
+  saveCheckoutIntent,
+} from "../utils/checkoutRedirect";
 
 const Login = () => {
   const location = useLocation();
+  const [searchParams] = useSearchParams();
+  const safeRedirect = sanitizeInternalRedirect(
+    searchParams.get("redirect") || location.state?.redirect || ""
+  );
+  const checkoutPlan = extractCheckoutPlanFromRedirect(safeRedirect);
+
+  useEffect(() => {
+    if (checkoutPlan) {
+      saveCheckoutIntent(checkoutPlan);
+    }
+  }, [checkoutPlan]);
+
   const [formData, setFormData] = useState({
     email: location.state?.verifiedEmail || "",
     password: "",
@@ -66,7 +84,12 @@ const Login = () => {
         password: formData.password,
       });
       toast.success(response.message);
-      navigate("/workspace");
+      const destination = resolvePostAuthDestination(
+        searchParams.get("redirect"),
+        location.state?.redirect,
+        "/workspace"
+      );
+      navigate(destination, { replace: true });
     } catch (error) {
       const normalized = normalizeApiError(error, "Invalid email or password.");
 
@@ -81,17 +104,21 @@ const Login = () => {
           maskedEmail,
           resendCooldownSeconds,
           mode: "login",
+          redirect: safeRedirect,
         });
 
         toast.success(normalized.message);
+        const verifyQuery = new URLSearchParams({ email: cleanEmail });
+        if (safeRedirect) verifyQuery.set("redirect", safeRedirect);
         navigate(
-          `/verify-email?email=${encodeURIComponent(cleanEmail)}`,
+          `/verify-email?${verifyQuery.toString()}`,
           {
             state: {
               email: cleanEmail,
               maskedEmail,
               resendCooldownSeconds,
               mode: "login",
+              redirect: safeRedirect,
             },
           }
         );
@@ -112,6 +139,16 @@ const Login = () => {
       backLabel="Back to home"
     >
       <form onSubmit={handleSubmit} noValidate className="space-y-4">
+        {checkoutPlan && (
+          <div className="rounded-[var(--radius-md)] border border-border bg-surface-subtle px-3.5 py-2.5 text-xs text-muted-foreground">
+            Sign in or create an account to continue to your{" "}
+            <strong className="capitalize text-foreground">
+              {checkoutPlan}
+            </strong>{" "}
+            plan checkout.
+          </div>
+        )}
+
         {formError && (
           <div
             role="alert"
@@ -179,7 +216,11 @@ const Login = () => {
       <p className="mt-6 border-t border-border pt-5 text-center text-xs text-muted-foreground">
         Don&apos;t have an account?{" "}
         <Link
-          to="/register"
+          to={
+            safeRedirect
+              ? `/register?redirect=${encodeURIComponent(safeRedirect)}`
+              : "/register"
+          }
           className="font-medium text-foreground underline-offset-4 hover:underline"
         >
           Create account

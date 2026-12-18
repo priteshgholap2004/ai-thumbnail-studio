@@ -8,6 +8,14 @@ export const PLANNER_STATUSES = [
   "published",
 ];
 
+export const PLANNER_PLATFORMS = [
+  "youtube",
+  "youtube_shorts",
+  "instagram",
+  "linkedin",
+  "other",
+];
+
 const plannerItemSchema = new mongoose.Schema(
   {
     user: {
@@ -28,9 +36,30 @@ const plannerItemSchema = new mongoose.Schema(
       maxlength: 1000,
       default: "",
     },
+    description: {
+      type: String,
+      trim: true,
+      maxlength: 2000,
+      default: "",
+    },
+    tags: {
+      type: [String],
+      default: [],
+    },
+    platform: {
+      type: String,
+      enum: PLANNER_PLATFORMS,
+      default: "youtube",
+    },
     scheduledDate: {
       type: Date,
       default: null,
+    },
+    publishingTime: {
+      type: String,
+      trim: true,
+      maxlength: 10,
+      default: "",
     },
     status: {
       type: String,

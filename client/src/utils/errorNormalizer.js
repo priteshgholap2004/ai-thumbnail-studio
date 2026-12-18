@@ -4,7 +4,8 @@ const TECHNICAL_LEAK_PATTERNS = [
   /\b(?:TypeError|ReferenceError|SyntaxError|CastError|ValidationError|MongoServerError|MongooseError)\b/,
   /\bE11000\b/,
   /\bat\s+[\w.$]+\s*\(/, // stack trace frame
-  /\b(?:GEMINI_API_KEY|HF_API_KEY|MONGODB_URI|SMTP_USER|SMTP_PASS|CLOUDINARY_|EMAIL_OTP_SECRET)\b/,
+  /\b(?:GEMINI_API_KEY|HF_API_KEY|GROQ_API_KEY|CLOUDFLARE_API_TOKEN|CLOUDFLARE_ACCOUNT_ID|MONGODB_URI|SMTP_USER|SMTP_PASS|CLOUDINARY_|EMAIL_OTP_SECRET)\b/,
+  /\bgsk_[0-9A-Za-z_-]{10,}/,
 ];
 
 function isTechnicalMessage(message) {
@@ -107,10 +108,41 @@ const CODE_CATALOG = {
     retryable: true,
   },
   AI_QUOTA_EXCEEDED: {
-    title: "AI rate limit reached",
+    title: "AI free-tier limit reached",
     message:
-      "The AI service is experiencing high demand. Please wait a moment and try again.",
-    actionHint: "Your input has been preserved so you can retry shortly.",
+      "The free AI service quota has been reached. Please wait a moment and try again.",
+    actionHint: "Your input is preserved and no credits were deducted.",
+    retryable: true,
+  },
+  AI_AUTH_ERROR: {
+    title: "AI configuration error",
+    message:
+      "Upstream AI provider credentials could not be verified on the server.",
+    actionHint: "No credits were deducted. Contact support or check server API keys.",
+    retryable: false,
+  },
+  AI_PERMISSION_DENIED: {
+    title: "AI access denied",
+    message: "The AI provider token lacks permissions for this model.",
+    actionHint: "No credits were deducted.",
+    retryable: false,
+  },
+  AI_MODEL_UNAVAILABLE: {
+    title: "AI model unavailable",
+    message: "The configured AI model is unavailable or unsupported right now.",
+    actionHint: "No credits were deducted.",
+    retryable: false,
+  },
+  AI_NETWORK_ERROR: {
+    title: "Upstream network issue",
+    message: "Could not reach the AI provider. Please try again shortly.",
+    actionHint: "Your prompt is preserved and failed runs refund credits.",
+    retryable: true,
+  },
+  REQUEST_TIMEOUT: {
+    title: "Generation timed out",
+    message: "The AI request exceeded its deadline. Check History or try again.",
+    actionHint: "Reserved credits are automatically refunded if generation failed.",
     retryable: true,
   },
   AI_REGION_UNSUPPORTED: {

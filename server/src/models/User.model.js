@@ -22,11 +22,53 @@ const userSchema = new mongoose.Schema(
     credits: {
       type: Number,
       default: 10,
+      min: 0,
     },
     role: {
       type: String,
       enum: ["user", "admin"],
       default: "user",
+    },
+    plan: {
+      type: String,
+      enum: ["free", "creator", "pro"],
+      default: "free",
+      index: true,
+    },
+    accountStatus: {
+      type: String,
+      enum: ["active", "suspended"],
+      default: "active",
+      index: true,
+    },
+    suspendedAt: {
+      type: Date,
+      default: null,
+    },
+    suspensionReason: {
+      type: String,
+      trim: true,
+      maxlength: 300,
+      default: "",
+    },
+    entitlementPeriodStart: {
+      type: Date,
+      default: null,
+    },
+    entitlementPeriodEnd: {
+      type: Date,
+      default: null,
+    },
+    freeCycleAnchorDay: {
+      type: Number,
+      min: 1,
+      max: 31,
+      default: null,
+    },
+    nextFreeCreditAt: {
+      type: Date,
+      default: null,
+      index: true,
     },
     isEmailVerified: {
       type: Boolean,
@@ -54,6 +96,25 @@ const userSchema = new mongoose.Schema(
         default: "Inter, system-ui, sans-serif",
       },
       logoDataUrl: { type: String, default: "" },
+    },
+    brandKits: {
+      type: [
+        {
+          id: { type: String, required: true },
+          channelName: { type: String, trim: true, maxlength: 60, default: "" },
+          tagline: { type: String, trim: true, maxlength: 120, default: "" },
+          primaryColor: { type: String, trim: true, default: "#18181b" },
+          accentColor: { type: String, trim: true, default: "#38bdf8" },
+          textColor: { type: String, trim: true, default: "#ffffff" },
+          fontFamily: {
+            type: String,
+            trim: true,
+            default: "Inter, system-ui, sans-serif",
+          },
+          logoDataUrl: { type: String, default: "" },
+        },
+      ],
+      default: [],
     },
   },
   {

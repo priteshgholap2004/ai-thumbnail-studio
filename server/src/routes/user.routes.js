@@ -7,6 +7,7 @@ import {
   updateProfile,
   changePassword,
   updateBrandKit,
+  updateBrandKits,
   forgotPassword,
   resetPassword,
 } from "../controllers/user.controller.js";
@@ -25,6 +26,7 @@ router.get("/profile", authMiddleware, getProfile);
 router.patch("/profile", authMiddleware, updateProfile);
 router.post("/change-password", authMiddleware, changePassword);
 router.patch("/brand-kit", authMiddleware, updateBrandKit);
+router.patch("/brand-kits", authMiddleware, updateBrandKits);
 
 router.post("/test-email", authMiddleware, testEmail);
 

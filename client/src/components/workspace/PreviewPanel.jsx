@@ -23,17 +23,12 @@ const STAGE_META = {
   pending: {
     badge: "Queued…",
     title: "Preparing generation…",
-    description: "Reserving credits and initializing your request.",
-  },
-  enhancing: {
-    badge: "Enhancing…",
-    title: "Enhancing prompt…",
-    description: "Refining composition, lighting, and contrast details.",
+    description: "Reserving credits and preparing your thumbnail prompt.",
   },
   generating: {
-    badge: "Rendering…",
+    badge: "Generating…",
     title: "Generating image…",
-    description: "Creating your high-resolution thumbnail artwork.",
+    description: "Rendering your high-resolution thumbnail artwork.",
   },
   uploading: {
     badge: "Saving…",

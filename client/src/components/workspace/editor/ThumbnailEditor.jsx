@@ -18,9 +18,11 @@ import {
   Layers,
   LayoutTemplate,
   Lock,
+  Maximize2,
   MonitorPlay,
   Palette,
   Redo2,
+  RefreshCw,
   RotateCcw,
   Square,
   Trash2,
@@ -28,6 +30,8 @@ import {
   Undo2,
   Unlock,
   Upload,
+  ZoomIn,
+  ZoomOut,
 } from "lucide-react";
 import toast from "react-hot-toast";
 import Card from "../../ui/Card";
@@ -43,8 +47,16 @@ import {
   loadEditorDraft,
   saveEditorDraft,
 } from "../../../utils/editorDrafts";
+import {
+  clampZoomLevel,
+  computeCenteredImagePlacement,
+  computeCoverImagePlacement,
+  computeStageDisplaySize,
+  ZOOM_STEP,
+} from "./editorGeometry";
 import { useAuth } from "../../../context/authStore";
 import { useThumbnail } from "../../../context/thumbnailStore";
+import { FEATURE_KEYS, hasFeature } from "../../../utils/entitlements";
 
 const EXTRA_PROPS = [
   "layerId",
@@ -114,6 +126,7 @@ function readSelectionSnapshot(obj) {
     stroke: typeof obj.stroke === "string" ? obj.stroke : "#000000",
     strokeWidth: Number(obj.strokeWidth) || 0,
     opacity: typeof obj.opacity === "number" ? obj.opacity : 1,
+    angle: Math.round(Number(obj.angle) || 0),
     rx: Number(obj.rx) || 0,
     hasShadow: Boolean(obj.shadow),
     locked: obj.selectable === false,
@@ -136,13 +149,16 @@ const ThumbnailEditor = () => {
   const stageWrapRef = useRef(null);
   const fabricRef = useRef(null);
   const fileInputRef = useRef(null);
+  const replaceFileInputRef = useRef(null);
   const restoringRef = useRef(false);
   const autoSaveTimerRef = useRef(null);
   const undoStackRef = useRef([]);
   const redoStackRef = useRef([]);
+  const objectUrlsRef = useRef(new Set());
 
   const [aspectRatio, setAspectRatio] = useState("16:9");
   const [backgroundColor, setBackgroundColor] = useState("#18181b");
+  const [zoomLevel, setZoomLevel] = useState(1);
   const [layers, setLayers] = useState([]);
   const [selectedProps, setSelectedProps] = useState(null);
   const [leftTab, setLeftTab] = useState("layers");
@@ -158,6 +174,23 @@ const ThumbnailEditor = () => {
   const [bgRemoverSourceUrl, setBgRemoverSourceUrl] = useState("");
 
   const dims = EDITOR_DIMENSIONS[aspectRatio] || EDITOR_DIMENSIONS["16:9"];
+  const aspectRatioRef = useRef(aspectRatio);
+  const backgroundColorRef = useRef(backgroundColor);
+  const dimsRef = useRef(dims);
+  const zoomLevelRef = useRef(zoomLevel);
+
+  useEffect(() => {
+    aspectRatioRef.current = aspectRatio;
+    dimsRef.current = dims;
+  }, [aspectRatio, dims]);
+
+  useEffect(() => {
+    backgroundColorRef.current = backgroundColor;
+  }, [backgroundColor]);
+
+  useEffect(() => {
+    zoomLevelRef.current = zoomLevel;
+  }, [zoomLevel]);
 
   const serializeCanvas = useCallback((canvas) => {
     return canvas.toObject(EXTRA_PROPS);
@@ -220,36 +253,44 @@ const ThumbnailEditor = () => {
     [serializeCanvas]
   );
 
-  const fitCanvasResponsive = useCallback((canvas, targetDims) => {
+  const fitCanvasResponsive = useCallback((canvas, targetDims, targetZoom) => {
     if (!canvas || canvas.disposed || !stageWrapRef.current) return;
     const availWidth = Math.max(240, stageWrapRef.current.clientWidth - 24);
     const maxHeight = Math.max(300, Math.round(window.innerHeight * 0.64));
-    const scale = Math.min(
-      availWidth / targetDims.width,
-      maxHeight / targetDims.height,
-      1
+    const effectiveZoom =
+      typeof targetZoom === "number" ? targetZoom : zoomLevelRef.current;
+    const { displayWidth, displayHeight } = computeStageDisplaySize(
+      availWidth,
+      maxHeight,
+      targetDims.width,
+      targetDims.height,
+      effectiveZoom
     );
-    const displayWidth = Math.max(220, Math.round(targetDims.width * scale));
-    const displayHeight = Math.max(140, Math.round(targetDims.height * scale));
     canvas.setDimensions(
       { width: `${displayWidth}px`, height: `${displayHeight}px` },
       { cssOnly: true }
     );
+    canvas.calcOffset();
   }, []);
 
   const placeImageLayer = useCallback(
-    async (imageUrl, { asBackground = false, promptTitle = "" } = {}) => {
+    async (
+      imageUrl,
+      { asBackground = false, replaceLayerId = null, promptTitle = "" } = {}
+    ) => {
       const canvas = fabricRef.current;
       if (!canvas || canvas.disposed) return;
 
       try {
-        const img = await FabricImage.fromURL(imageUrl, {
-          crossOrigin: "anonymous",
-        });
+        const isRemoteHttp = /^https?:\/\//i.test(imageUrl);
+        const img = await FabricImage.fromURL(
+          imageUrl,
+          isRemoteHttp ? { crossOrigin: "anonymous" } : {}
+        );
         if (!canvas || canvas.disposed) return;
 
-        const targetW = canvas.width || 1280;
-        const targetH = canvas.height || 720;
+        const targetW = canvas.width || dimsRef.current.width || 1280;
+        const targetH = canvas.height || dimsRef.current.height || 720;
 
         if (asBackground) {
           const existingBg = canvas
@@ -259,9 +300,12 @@ const ThumbnailEditor = () => {
             canvas.remove(existingBg);
           }
 
-          const scaleX = targetW / (img.width || targetW);
-          const scaleY = targetH / (img.height || targetH);
-          const coverScale = Math.max(scaleX, scaleY);
+          const placement = computeCoverImagePlacement(
+            img.width,
+            img.height,
+            targetW,
+            targetH
+          );
 
           img.set({
             layerId: makeLayerId(),
@@ -269,47 +313,79 @@ const ThumbnailEditor = () => {
               ? `BG: ${promptTitle.slice(0, 18)}`
               : "AI Background",
             isBackgroundImage: true,
-            scaleX: coverScale,
-            scaleY: coverScale,
-            left: (targetW - (img.width || targetW) * coverScale) / 2,
-            top: (targetH - (img.height || targetH) * coverScale) / 2,
+            originX: placement.originX,
+            originY: placement.originY,
+            scaleX: placement.scaleX,
+            scaleY: placement.scaleY,
+            left: placement.left,
+            top: placement.top,
             selectable: false,
             evented: false,
           });
+          img.setCoords();
           canvas.insertAt(0, img);
           canvas.discardActiveObject();
         } else {
-          const maxLayerW = targetW * 0.48;
-          const imgScale = Math.min(maxLayerW / (img.width || maxLayerW), 1);
+          const existingTarget = replaceLayerId
+            ? canvas.getObjects().find((o) => o.layerId === replaceLayerId)
+            : null;
+          const existingIndex = existingTarget
+            ? canvas.getObjects().indexOf(existingTarget)
+            : -1;
+
+          const placement = computeCenteredImagePlacement(
+            img.width,
+            img.height,
+            targetW,
+            targetH,
+            0.72
+          );
+
           img.set({
             layerId: makeLayerId(),
-            layerName: "Image Layer",
-            scaleX: imgScale,
-            scaleY: imgScale,
-            left: Math.round(targetW * 0.26),
-            top: Math.round(targetH * 0.2),
+            layerName: existingTarget
+              ? getLayerLabel(existingTarget)
+              : promptTitle
+                ? `Image: ${promptTitle.slice(0, 16)}`
+                : "Image Layer",
+            originX: placement.originX,
+            originY: placement.originY,
+            scaleX: placement.scaleX,
+            scaleY: placement.scaleY,
+            left: existingTarget ? existingTarget.left ?? placement.left : placement.left,
+            top: existingTarget ? existingTarget.top ?? placement.top : placement.top,
+            angle: existingTarget ? existingTarget.angle || 0 : 0,
+            opacity: existingTarget && typeof existingTarget.opacity === "number" ? existingTarget.opacity : 1,
+            selectable: true,
+            evented: true,
           });
-          canvas.add(img);
+
+          if (existingTarget) {
+            canvas.remove(existingTarget);
+            canvas.insertAt(Math.max(0, existingIndex), img);
+          } else {
+            canvas.add(img);
+          }
+          img.setCoords();
           canvas.setActiveObject(img);
         }
 
+        canvas.calcOffset();
         canvas.requestRenderAll();
         refreshLayersAndSelection(canvas);
         pushHistorySnapshot(canvas);
-        scheduleDraftSave(canvas, aspectRatio, backgroundColor);
+        scheduleDraftSave(
+          canvas,
+          aspectRatioRef.current,
+          backgroundColorRef.current
+        );
       } catch {
         toast.error(
           "Could not load image into canvas (CORS or unavailable URL)."
         );
       }
     },
-    [
-      aspectRatio,
-      backgroundColor,
-      pushHistorySnapshot,
-      refreshLayersAndSelection,
-      scheduleDraftSave,
-    ]
+    [pushHistorySnapshot, refreshLayersAndSelection, scheduleDraftSave]
   );
 
   // Initialize Fabric.js Canvas once on mount
@@ -340,7 +416,11 @@ const ThumbnailEditor = () => {
       if (cancelled || canvas.disposed) return;
       refreshLayersAndSelection(canvas);
       pushHistorySnapshot(canvas);
-      scheduleDraftSave(canvas, initRatio, canvas.backgroundColor || initBg);
+      scheduleDraftSave(
+        canvas,
+        aspectRatioRef.current,
+        canvas.backgroundColor || backgroundColorRef.current
+      );
     };
 
     const handleSelection = () => {
@@ -356,16 +436,19 @@ const ThumbnailEditor = () => {
     canvas.on("selection:updated", handleSelection);
     canvas.on("selection:cleared", handleSelection);
 
-    fitCanvasResponsive(canvas, initDims);
+    fitCanvasResponsive(canvas, initDims, 1);
 
     const observer = new ResizeObserver(() => {
       if (!canvas.disposed) {
-        const curDims =
-          EDITOR_DIMENSIONS[initRatio] || EDITOR_DIMENSIONS["16:9"];
-        fitCanvasResponsive(canvas, {
-          width: canvas.width || curDims.width,
-          height: canvas.height || curDims.height,
-        });
+        const curDims = dimsRef.current || initDims;
+        fitCanvasResponsive(
+          canvas,
+          {
+            width: canvas.width || curDims.width,
+            height: canvas.height || curDims.height,
+          },
+          zoomLevelRef.current
+        );
       }
     });
     if (stageWrapRef.current) {
@@ -394,11 +477,15 @@ const ThumbnailEditor = () => {
           }
           await canvas.loadFromJSON(savedDraft.canvasJson);
           if (cancelled || canvas.disposed) return;
+          canvas.getObjects().forEach((obj) => obj.setCoords());
+          canvas.calcOffset();
           canvas.renderAll();
         } else {
           const starterHeadline = new IText("YOUR TITLE HERE", {
             layerId: makeLayerId(),
             layerName: "Headline",
+            originX: "left",
+            originY: "top",
             left: 80,
             top: 230,
             fontSize: 96,
@@ -415,6 +502,8 @@ const ThumbnailEditor = () => {
           const starterSub = new IText("Double-click any text to edit", {
             layerId: makeLayerId(),
             layerName: "Subtitle",
+            originX: "left",
+            originY: "top",
             left: 84,
             top: 356,
             fontSize: 34,
@@ -438,12 +527,21 @@ const ThumbnailEditor = () => {
       }
     })();
 
+    const trackedObjectUrls = objectUrlsRef.current;
     return () => {
       cancelled = true;
       observer.disconnect();
       if (autoSaveTimerRef.current) {
         clearTimeout(autoSaveTimerRef.current);
       }
+      trackedObjectUrls.forEach((url) => {
+        try {
+          URL.revokeObjectURL(url);
+        } catch {
+          // ignore
+        }
+      });
+      trackedObjectUrls.clear();
       canvas.dispose();
       fabricRef.current = null;
     };
@@ -451,12 +549,12 @@ const ThumbnailEditor = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Re-fit responsive size whenever aspectRatio changes
+  // Re-fit responsive size whenever aspectRatio or zoomLevel changes
   useEffect(() => {
     const canvas = fabricRef.current;
     if (!canvas || canvas.disposed) return;
-    fitCanvasResponsive(canvas, dims);
-  }, [dims, fitCanvasResponsive]);
+    fitCanvasResponsive(canvas, dims, zoomLevel);
+  }, [dims, zoomLevel, fitCanvasResponsive]);
 
   const handleAspectRatioChange = (nextRatio) => {
     const canvas = fabricRef.current;
@@ -468,21 +566,31 @@ const ThumbnailEditor = () => {
 
     const bgImg = canvas.getObjects().find((o) => o.isBackgroundImage);
     if (bgImg) {
-      const scaleX = nextDims.width / (bgImg.width || nextDims.width);
-      const scaleY = nextDims.height / (bgImg.height || nextDims.height);
-      const coverScale = Math.max(scaleX, scaleY);
+      const placement = computeCoverImagePlacement(
+        bgImg.width,
+        bgImg.height,
+        nextDims.width,
+        nextDims.height
+      );
       bgImg.set({
-        scaleX: coverScale,
-        scaleY: coverScale,
-        left: (nextDims.width - (bgImg.width || nextDims.width) * coverScale) / 2,
-        top: (nextDims.height - (bgImg.height || nextDims.height) * coverScale) / 2,
+        originX: placement.originX,
+        originY: placement.originY,
+        scaleX: placement.scaleX,
+        scaleY: placement.scaleY,
+        left: placement.left,
+        top: placement.top,
       });
+      bgImg.setCoords();
     }
 
-    fitCanvasResponsive(canvas, nextDims);
+    fitCanvasResponsive(canvas, nextDims, zoomLevel);
     canvas.requestRenderAll();
     pushHistorySnapshot(canvas);
     scheduleDraftSave(canvas, nextRatio, backgroundColor);
+  };
+
+  const handleZoomChange = (nextZoom) => {
+    setZoomLevel(clampZoomLevel(nextZoom));
   };
 
   const handleBackgroundColorChange = (color) => {
@@ -506,6 +614,8 @@ const ThumbnailEditor = () => {
     restoringRef.current = true;
     try {
       await canvas.loadFromJSON(JSON.parse(prevSnap));
+      canvas.getObjects().forEach((obj) => obj.setCoords());
+      canvas.calcOffset();
       canvas.renderAll();
       refreshLayersAndSelection(canvas);
       scheduleDraftSave(canvas, aspectRatio, backgroundColor);
@@ -526,6 +636,8 @@ const ThumbnailEditor = () => {
     restoringRef.current = true;
     try {
       await canvas.loadFromJSON(JSON.parse(nextSnap));
+      canvas.getObjects().forEach((obj) => obj.setCoords());
+      canvas.calcOffset();
       canvas.renderAll();
       refreshLayersAndSelection(canvas);
       scheduleDraftSave(canvas, aspectRatio, backgroundColor);
@@ -568,12 +680,38 @@ const ThumbnailEditor = () => {
         canvas.remove(active);
         canvas.discardActiveObject();
         canvas.requestRenderAll();
+        return;
+      }
+
+      if (
+        active &&
+        active.selectable !== false &&
+        ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.key)
+      ) {
+        e.preventDefault();
+        const step = e.shiftKey ? 10 : 2;
+        const dx =
+          e.key === "ArrowLeft" ? -step : e.key === "ArrowRight" ? step : 0;
+        const dy = e.key === "ArrowUp" ? -step : e.key === "ArrowDown" ? step : 0;
+        active.set({
+          left: (active.left || 0) + dx,
+          top: (active.top || 0) + dy,
+        });
+        active.setCoords();
+        canvas.requestRenderAll();
+        refreshLayersAndSelection(canvas);
+        pushHistorySnapshot(canvas);
+        scheduleDraftSave(
+          canvas,
+          aspectRatioRef.current,
+          backgroundColorRef.current
+        );
       }
     };
 
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [handleUndo, handleRedo]);
+  }, [handleUndo, handleRedo, pushHistorySnapshot, refreshLayersAndSelection, scheduleDraftSave]);
 
   const addTextLayer = (preset = "headline") => {
     const canvas = fabricRef.current;
@@ -585,6 +723,8 @@ const ThumbnailEditor = () => {
       {
         layerId: makeLayerId(),
         layerName: isHeadline ? "Headline" : "Subtitle",
+        originX: "left",
+        originY: "top",
         left: 90,
         top: isHeadline ? 140 : 320,
         fontSize: isHeadline ? 84 : 38,
@@ -601,6 +741,7 @@ const ThumbnailEditor = () => {
           : null,
       }
     );
+    textObj.setCoords();
     canvas.add(textObj);
     canvas.setActiveObject(textObj);
     canvas.requestRenderAll();
@@ -615,6 +756,8 @@ const ThumbnailEditor = () => {
         ? new Circle({
             layerId: makeLayerId(),
             layerName: "Circle Accent",
+            originX: "left",
+            originY: "top",
             left: 140,
             top: 140,
             radius: 90,
@@ -625,6 +768,8 @@ const ThumbnailEditor = () => {
         : new Rect({
             layerId: makeLayerId(),
             layerName: "Banner Box",
+            originX: "left",
+            originY: "top",
             left: 100,
             top: 180,
             width: 360,
@@ -634,23 +779,32 @@ const ThumbnailEditor = () => {
             ry: 14,
           });
 
+    shape.setCoords();
     canvas.add(shape);
     canvas.setActiveObject(shape);
     canvas.requestRenderAll();
   };
 
-  const handleUploadImage = (e) => {
+  const handleUploadImage = (e, { replace = false } = {}) => {
     const file = e.target.files?.[0];
     if (!file) return;
     if (!file.type.startsWith("image/")) {
       toast.error("Please select a valid image file.");
+      e.target.value = "";
       return;
     }
+
+    const replaceLayerId =
+      replace && selectedProps?.isImage ? selectedProps.layerId : null;
 
     const reader = new FileReader();
     reader.onload = () => {
       if (typeof reader.result === "string") {
-        placeImageLayer(reader.result, { asBackground: false });
+        placeImageLayer(reader.result, {
+          asBackground: false,
+          replaceLayerId,
+          promptTitle: file.name.replace(/\.[^/.]+$/, ""),
+        });
       }
     };
     reader.readAsDataURL(file);
@@ -692,6 +846,8 @@ const ThumbnailEditor = () => {
             new Rect({
               layerId: makeLayerId(),
               layerName: spec.name || "Shape",
+              originX: "left",
+              originY: "top",
               left: spec.left,
               top: spec.top,
               width: spec.width,
@@ -708,6 +864,8 @@ const ThumbnailEditor = () => {
             new IText(spec.text, {
               layerId: makeLayerId(),
               layerName: spec.name || "Text",
+              originX: "left",
+              originY: "top",
               left: spec.left,
               top: spec.top,
               fontSize: spec.fontSize || 64,
@@ -935,6 +1093,8 @@ const ThumbnailEditor = () => {
       {
         layerId: makeLayerId(),
         layerName: "Brand Headline",
+        originX: "left",
+        originY: "top",
         left: 72,
         top: Math.round((canvas.height || 720) * 0.65),
         fontSize: 74,
@@ -953,6 +1113,8 @@ const ThumbnailEditor = () => {
     const accentBar = new Rect({
       layerId: makeLayerId(),
       layerName: "Brand Accent",
+      originX: "left",
+      originY: "top",
       left: 72,
       top: Math.round((canvas.height || 720) * 0.59),
       width: 220,
@@ -969,6 +1131,13 @@ const ThumbnailEditor = () => {
   };
 
   const handleOpenBgRemover = () => {
+    if (!hasFeature(user, FEATURE_KEYS.ADVANCED_EDITOR)) {
+      toast.error(
+        "Background cutout requires the Creator plan (₹99/mo). Standard canvas editing and exports remain free."
+      );
+      return;
+    }
+
     const canvas = fabricRef.current;
     const obj = canvas?.getActiveObject();
     if (!canvas || !obj || obj.type !== "image") return;
@@ -1000,12 +1169,15 @@ const ThumbnailEditor = () => {
         nextImg.set({
           layerId: makeLayerId(),
           layerName: `${getLayerLabel(active)} (Cutout)`,
+          originX: active.originX || "center",
+          originY: active.originY || "center",
           left: active.left,
           top: active.top,
           scaleX: active.scaleX,
           scaleY: active.scaleY,
           angle: active.angle || 0,
         });
+        nextImg.setCoords();
         const idx = canvas.getObjects().indexOf(active);
         canvas.remove(active);
         canvas.insertAt(Math.max(0, idx), nextImg);
@@ -1064,6 +1236,42 @@ const ThumbnailEditor = () => {
               className="inline-flex h-9 w-9 items-center justify-center rounded-[var(--radius-md)] border border-border bg-surface text-foreground hover:bg-surface-hover disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
             >
               <Redo2 size={15} strokeWidth={1.75} aria-hidden="true" />
+            </button>
+          </div>
+
+          <div
+            className="flex items-center gap-1 border-l border-border pl-2"
+            aria-label="Canvas zoom controls"
+          >
+            <button
+              type="button"
+              onClick={() => handleZoomChange(zoomLevel - ZOOM_STEP)}
+              disabled={zoomLevel <= 0.5}
+              title="Zoom out"
+              aria-label="Zoom out"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-[var(--radius-md)] border border-border bg-surface text-foreground hover:bg-surface-hover disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+            >
+              <ZoomOut size={15} strokeWidth={1.75} aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              onClick={() => handleZoomChange(1)}
+              title="Fit canvas to viewport"
+              aria-label="Fit canvas to viewport"
+              className="inline-flex h-9 items-center gap-1 rounded-[var(--radius-md)] border border-border bg-surface px-2.5 text-xs font-medium tabular-nums text-foreground hover:bg-surface-hover cursor-pointer"
+            >
+              <Maximize2 size={13} strokeWidth={1.75} aria-hidden="true" />
+              <span>{Math.round(zoomLevel * 100)}%</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => handleZoomChange(zoomLevel + ZOOM_STEP)}
+              disabled={zoomLevel >= 2}
+              title="Zoom in"
+              aria-label="Zoom in"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-[var(--radius-md)] border border-border bg-surface text-foreground hover:bg-surface-hover disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+            >
+              <ZoomIn size={15} strokeWidth={1.75} aria-hidden="true" />
             </button>
           </div>
 
@@ -1190,7 +1398,14 @@ const ThumbnailEditor = () => {
                   ref={fileInputRef}
                   type="file"
                   accept="image/*"
-                  onChange={handleUploadImage}
+                  onChange={(e) => handleUploadImage(e, { replace: false })}
+                  className="hidden"
+                />
+                <input
+                  ref={replaceFileInputRef}
+                  type="file"
+                  accept="image/*"
+                  onChange={(e) => handleUploadImage(e, { replace: true })}
                   className="hidden"
                 />
 
@@ -1309,19 +1524,19 @@ const ThumbnailEditor = () => {
         <Card className="min-w-0 p-3 sm:p-4">
           <div
             ref={stageWrapRef}
-            className="flex min-h-[280px] w-full items-center justify-center overflow-hidden rounded-lg border border-border bg-surface-subtle p-3"
+            className="flex min-h-[280px] max-h-[72vh] w-full items-center justify-center overflow-auto rounded-lg border border-border bg-surface-subtle p-3"
           >
-            <div className="overflow-hidden rounded shadow-sm ring-1 ring-border">
+            <div className="shrink-0 overflow-hidden rounded shadow-sm ring-1 ring-border">
               <canvas ref={canvasElRef} />
             </div>
           </div>
 
           <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
             <span>
-              Tip: Double-click text on canvas to edit inline, drag handles to resize or rotate.
+              Tip: Double-click text to edit, drag handles to resize/rotate, or use Arrow keys to nudge.
             </span>
             <span className="tabular-nums">
-              {dims.width} × {dims.height} px
+              {dims.width} × {dims.height} px · {Math.round(zoomLevel * 100)}%
             </span>
           </div>
         </Card>
@@ -1653,7 +1868,17 @@ const ThumbnailEditor = () => {
               )}
 
               {selectedProps.isImage && (
-                <div className="border-t border-border pt-3">
+                <div className="space-y-2 border-t border-border pt-3">
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => replaceFileInputRef.current?.click()}
+                    className="w-full"
+                  >
+                    <RefreshCw size={14} strokeWidth={1.75} aria-hidden="true" />
+                    <span>Replace image</span>
+                  </Button>
                   <Button
                     type="button"
                     variant="secondary"
@@ -1666,6 +1891,32 @@ const ThumbnailEditor = () => {
                   </Button>
                 </div>
               )}
+
+              <div>
+                <div className="mb-1 flex items-center justify-between text-xs">
+                  <label
+                    htmlFor="inspector-rotation"
+                    className="font-medium text-foreground"
+                  >
+                    Rotation
+                  </label>
+                  <span className="tabular-nums text-muted-foreground">
+                    {selectedProps.angle ?? 0}°
+                  </span>
+                </div>
+                <input
+                  id="inspector-rotation"
+                  type="range"
+                  min="-180"
+                  max="180"
+                  step="1"
+                  value={selectedProps.angle ?? 0}
+                  onChange={(e) =>
+                    updateActiveObject({ angle: Number(e.target.value) })
+                  }
+                  className="w-full accent-foreground cursor-pointer"
+                />
+              </div>
 
               <div>
                 <div className="mb-1 flex items-center justify-between text-xs">

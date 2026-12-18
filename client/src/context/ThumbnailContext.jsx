@@ -11,8 +11,8 @@ import { useAuth } from "./authStore";
 import { normalizeApiError } from "../utils/errorNormalizer";
 
 const ACTIVE_REQUEST_STORAGE_KEY = "pngstudios_active_gen_request";
-const ACTIVE_STAGES = new Set(["pending", "enhancing", "generating", "uploading"]);
-const POLL_INTERVAL_MS = 2500;
+const ACTIVE_STAGES = new Set(["pending", "generating", "uploading"]);
+const POLL_INTERVAL_MS = 2000;
 
 function createRequestId() {
   if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
@@ -302,7 +302,7 @@ export const ThumbnailProvider = ({ children }) => {
     try {
       generateInFlight.current = true;
       setThumbnailLoading(true);
-      setGenerationStage("enhancing");
+      setGenerationStage("pending");
       setError(null);
       saveRequestId(clientRequestId);
 

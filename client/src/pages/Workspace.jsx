@@ -2,11 +2,13 @@ import { lazy, Suspense, useEffect } from "react";
 import { useSearchParams } from "react-router-dom";
 import {
   Calendar,
+  CreditCard,
   History,
   Image,
   LayoutDashboard,
   Palette,
   PenTool,
+  Receipt,
   Settings,
   Shield,
   Sparkles,
@@ -20,6 +22,7 @@ import CreatorAssistant from "../components/workspace/CreatorAssistant/CreatorAs
 import BrandKitPanel from "../components/workspace/BrandKitPanel";
 import ContentPlanner from "../components/workspace/ContentPlanner";
 import HistoryGrid from "../components/workspace/History/HistoryGrid";
+import BillingPanel from "../components/workspace/BillingPanel";
 import AccountSettings from "../components/workspace/AccountSettings";
 import AdminDashboard from "../components/workspace/AdminDashboard";
 import { Skeleton } from "../components/shared/States";
@@ -61,6 +64,21 @@ const SECTION_META = {
     title: "Brand Kit",
     description:
       "Manage your channel colors, typography, and watermark logo across Studio tools.",
+  },
+  billing: {
+    title: "Billing & Credits",
+    description:
+      "Compare plans, inspect your current-month credit balance, and manage billing.",
+  },
+  subscription: {
+    title: "Subscription",
+    description:
+      "Review your active plan cycle, renewal schedule, and Razorpay test payments.",
+  },
+  usage: {
+    title: "Usage History",
+    description:
+      "Audit every credit grant, AI deduction, and automatic failure refund.",
   },
   history: {
     title: "History",
@@ -123,6 +141,9 @@ const Workspace = () => {
       label: "Account",
       items: [
         { id: "brand-kit", label: "Brand Kit", icon: Palette },
+        { id: "billing", label: "Billing & Credits", icon: CreditCard },
+        { id: "subscription", label: "Subscription", icon: Receipt },
+        { id: "usage", label: "Usage History", icon: History },
         { id: "settings", label: "Account settings", icon: Settings },
         ...(user?.role === "admin"
           ? [{ id: "admin", label: "Admin & Usage", icon: Shield }]
@@ -214,6 +235,21 @@ const Workspace = () => {
             onEditPrompt={() => {
               handleSelectSection("generator");
             }}
+          />
+        )}
+
+        {(activeSection === "billing" ||
+          activeSection === "subscription" ||
+          activeSection === "usage") && (
+          <BillingPanel
+            key={activeSection}
+            initialTab={
+              activeSection === "subscription"
+                ? "subscription"
+                : activeSection === "usage"
+                  ? "usage"
+                  : "overview"
+            }
           />
         )}
 

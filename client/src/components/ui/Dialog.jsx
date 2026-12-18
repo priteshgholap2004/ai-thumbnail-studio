@@ -10,6 +10,11 @@ const Dialog = ({
 }) => {
   const containerRef = useRef(null);
   const previousFocusRef = useRef(null);
+  const onCloseRef = useRef(onClose);
+
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
 
   useEffect(() => {
     if (!open) return undefined;
@@ -19,13 +24,17 @@ const Dialog = ({
     const focusFirst = () => {
       const el = containerRef.current;
       if (!el) return;
+      // Avoid moving focus away if an input inside the dialog is already focused
+      if (el.contains(document.activeElement) && document.activeElement !== el) {
+        return;
+      }
       const focusable = el.querySelectorAll(
-        'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
+        'input, select, textarea, button, [href], [tabindex]:not([tabindex="-1"])'
       );
       if (focusable.length > 0) {
-        focusable[0].focus();
+        focusable[0].focus({ preventScroll: true });
       } else {
-        el.focus();
+        el.focus({ preventScroll: true });
       }
     };
 
@@ -34,7 +43,7 @@ const Dialog = ({
     const handleKeyDown = (event) => {
       if (event.key === "Escape") {
         event.stopPropagation();
-        onClose();
+        onCloseRef.current?.();
         return;
       }
 
@@ -70,10 +79,10 @@ const Dialog = ({
         previousFocusRef.current &&
         typeof previousFocusRef.current.focus === "function"
       ) {
-        previousFocusRef.current.focus();
+        previousFocusRef.current.focus({ preventScroll: true });
       }
     };
-  }, [open, onClose]);
+  }, [open]);
 
   if (!open) return null;
 
@@ -82,7 +91,7 @@ const Dialog = ({
       className="fixed inset-0 z-50 flex items-center justify-center p-4"
       style={{ backgroundColor: "var(--overlay)" }}
       onMouseDown={(e) => {
-        if (e.target === e.currentTarget) onClose();
+        if (e.target === e.currentTarget) onCloseRef.current?.();
       }}
     >
       <div

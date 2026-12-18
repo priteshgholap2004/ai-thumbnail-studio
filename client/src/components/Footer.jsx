@@ -21,16 +21,19 @@ const Footer = () => {
           </div>
 
           <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-[13px] text-muted-foreground">
-            <a href="#features" className="hover:text-foreground transition-colors">
+            <a href="/#features" className="hover:text-foreground transition-colors">
               Features
             </a>
-            <a href="#examples" className="hover:text-foreground transition-colors">
+            <a href="/#examples" className="hover:text-foreground transition-colors">
               Examples
             </a>
-            <a href="#how-it-works" className="hover:text-foreground transition-colors">
+            <Link to="/pricing" className="hover:text-foreground transition-colors">
+              Pricing
+            </Link>
+            <a href="/#how-it-works" className="hover:text-foreground transition-colors">
               How it works
             </a>
-            <a href="#roadmap" className="hover:text-foreground transition-colors">
+            <a href="/#roadmap" className="hover:text-foreground transition-colors">
               Roadmap
             </a>
             {user ? (

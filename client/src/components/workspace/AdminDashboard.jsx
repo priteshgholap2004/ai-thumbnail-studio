@@ -229,15 +229,21 @@ const AdminDashboard = () => {
           ))}
         </div>
 
-        <Button
-          variant="secondary"
-          size="sm"
-          loading={loading}
-          onClick={() => loadAll()}
-        >
-          {!loading && <RefreshCw size={14} strokeWidth={1.75} aria-hidden="true" />}
-          <span>Refresh metrics</span>
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button to="/admin" size="sm">
+            <Shield size={14} strokeWidth={1.75} aria-hidden="true" />
+            <span>Open Admin Console</span>
+          </Button>
+          <Button
+            variant="secondary"
+            size="sm"
+            loading={loading}
+            onClick={() => loadAll()}
+          >
+            {!loading && <RefreshCw size={14} strokeWidth={1.75} aria-hidden="true" />}
+            <span>Refresh metrics</span>
+          </Button>
+        </div>
       </div>
 
       {/* KPI Row */}

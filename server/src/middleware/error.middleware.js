@@ -110,10 +110,40 @@ export function classifyError(err) {
     );
   }
 
+  if (providerCode === 401) {
+    return new AppError(
+      502,
+      ERROR_CODES.AI_AUTH_ERROR,
+      "Upstream AI credentials are invalid or missing.",
+      { cause: err }
+    );
+  }
+
+  if (providerCode === 403 && !/location|region/i.test(providerMessage)) {
+    return new AppError(
+      503,
+      ERROR_CODES.AI_PERMISSION_DENIED,
+      "Upstream AI service denied access due to permissions.",
+      { cause: err }
+    );
+  }
+
+  if (
+    providerCode === 404 ||
+    (providerCode === 400 && /model|decommissioned|not found/i.test(providerMessage))
+  ) {
+    return new AppError(
+      502,
+      ERROR_CODES.AI_MODEL_UNAVAILABLE,
+      "The configured AI model is unavailable or unsupported.",
+      { cause: err }
+    );
+  }
+
   if (
     embedded ||
     err?.name === "ApiError" ||
-    /services[\\/](?:gemini|thumbnail|pollinations)\.service/i.test(
+    /services[\\/](?:groq|cloudflare|gemini|thumbnail|pollinations)\.service/i.test(
       err?.stack || ""
     )
   ) {
@@ -133,7 +163,7 @@ export function classifyError(err) {
   ) {
     return new AppError(
       503,
-      ERROR_CODES.AI_PROVIDER_UNAVAILABLE,
+      ERROR_CODES.AI_NETWORK_ERROR,
       "An upstream service timed out or could not be reached. Please try again.",
       { cause: err }
     );

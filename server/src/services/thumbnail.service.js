@@ -1,4 +1,5 @@
 import { InferenceClient } from "@huggingface/inference";
+import { generateCloudflareImage } from "./cloudflare.service.js";
 import { generatePollinationsImage } from "./pollinations.service.js";
 import { AppError } from "../utils/AppError.js";
 import { ERROR_CODES } from "../utils/errorCodes.js";
@@ -9,15 +10,10 @@ import {
   markProviderCooldown,
 } from "../utils/providerHealth.js";
 
-const MODELS = [
+const HF_OPT_IN_MODELS = [
   "black-forest-labs/FLUX.1-dev",
-  "stabilityai/stable-diffusion-3.5-large",
   "stabilityai/stable-diffusion-xl-base-1.0",
 ];
-
-const HF_PER_MODEL_TIMEOUT_MS = 18_000;
-const HF_TOTAL_BUDGET_MS = 32_000;
-const IMAGE_TOTAL_BUDGET_MS = 65_000;
 
 function isHardHuggingFaceQuotaOrAuthError(err) {
   const status = err?.status || err?.statusCode || err?.httpResponse?.status;
@@ -30,43 +26,73 @@ function isHardHuggingFaceQuotaOrAuthError(err) {
   );
 }
 
+/**
+ * Generates a thumbnail image buffer primarily using Cloudflare Workers AI
+ * (@cf/black-forest-labs/flux-2-klein-4b) on free-tier infrastructure.
+ * Hugging Face and Pollinations are disabled by default unless explicitly opted in.
+ */
 export const generateThumbnailAI = async (
   enhancedPrompt,
-  { aspectRatio = "16:9" } = {}
+  { aspectRatio = "16:9", requestId = null } = {}
 ) => {
-  const startedAt = Date.now();
-  let lastError = null;
+  const preferred = (process.env.IMAGE_PROVIDER || "cloudflare")
+    .toLowerCase()
+    .trim();
 
-  if (process.env.HF_API_KEY && !isProviderInCooldown("huggingface")) {
+  if (preferred === "cloudflare") {
+    try {
+      return await generateCloudflareImage(enhancedPrompt, {
+        aspectRatio,
+        timeoutMs: 36_000,
+        requestId,
+      });
+    } catch (cfErr) {
+      // Never hide auth/permission/model config errors behind fallbacks
+      if (
+        cfErr?.code === ERROR_CODES.AI_AUTH_ERROR ||
+        cfErr?.code === ERROR_CODES.AI_PERMISSION_DENIED ||
+        cfErr?.code === ERROR_CODES.AI_MODEL_UNAVAILABLE ||
+        cfErr?.code === ERROR_CODES.AI_QUOTA_EXCEEDED
+      ) {
+        throw cfErr;
+      }
+
+      if (process.env.ENABLE_POLLINATIONS_FALLBACK === "true") {
+        return await generatePollinationsImage(enhancedPrompt, {
+          aspectRatio,
+          totalBudgetMs: 25_000,
+        });
+      }
+
+      throw cfErr;
+    }
+  }
+
+  // Optional explicitly-enabled Hugging Face path (disabled by default to keep strict free-tier compliance)
+  if (
+    preferred === "huggingface" &&
+    process.env.ENABLE_HUGGINGFACE_FALLBACK === "true" &&
+    process.env.HF_API_KEY &&
+    !isProviderInCooldown("huggingface")
+  ) {
     const client = new InferenceClient(process.env.HF_API_KEY);
-
-    for (const model of MODELS) {
-      const elapsed = Date.now() - startedAt;
-      const remainingHf = HF_TOTAL_BUDGET_MS - elapsed;
-      if (remainingHf <= 2000) break;
-
+    for (const model of HF_OPT_IN_MODELS) {
       try {
         const image = await withTimeout(
           (signal) =>
             client.textToImage(
-              {
-                model,
-                inputs: enhancedPrompt,
-              },
+              { model, inputs: enhancedPrompt },
               { signal }
             ),
-          Math.min(HF_PER_MODEL_TIMEOUT_MS, remainingHf),
+          18_000,
           { label: "Image generation service" }
         );
-
-        const arrayBuffer = await image.arrayBuffer();
-        const buffer = Buffer.from(arrayBuffer);
-        if (buffer.length > 512) {
+        const buf = Buffer.from(await image.arrayBuffer());
+        if (buf.length > 1024) {
           clearProviderCooldown("huggingface");
-          return buffer;
+          return buf;
         }
       } catch (err) {
-        lastError = err;
         if (isHardHuggingFaceQuotaOrAuthError(err)) {
           markProviderCooldown("huggingface", 180_000);
           break;
@@ -75,18 +101,16 @@ export const generateThumbnailAI = async (
     }
   }
 
-  const remainingTotal = IMAGE_TOTAL_BUDGET_MS - (Date.now() - startedAt);
-  try {
+  if (process.env.ENABLE_POLLINATIONS_FALLBACK === "true") {
     return await generatePollinationsImage(enhancedPrompt, {
       aspectRatio,
-      totalBudgetMs: Math.max(15_000, remainingTotal),
+      totalBudgetMs: 25_000,
     });
-  } catch (pollinationsError) {
-    throw new AppError(
-      503,
-      ERROR_CODES.AI_PROVIDER_UNAVAILABLE,
-      "Image generation service is temporarily busy. Please try again in a few moments.",
-      { cause: pollinationsError || lastError }
-    );
   }
+
+  throw new AppError(
+    503,
+    ERROR_CODES.AI_PROVIDER_UNAVAILABLE,
+    "No active free-tier image provider is enabled or configured."
+  );
 };

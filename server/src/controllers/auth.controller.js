@@ -17,6 +17,7 @@ import {
 import { isDisposableEmailDomain } from "../utils/disposableDomains.js";
 import { consumeRateLimit, getClientIp } from "../utils/rateLimiter.js";
 import { sendVerificationEmail } from "../services/email.service.js";
+import { recordRegistrationCreditReward } from "../services/credit.service.js";
 
 const HOUR_MS = 60 * 60 * 1000;
 const FIFTEEN_MIN_MS = 15 * 60 * 1000;
@@ -380,6 +381,7 @@ export const verifyEmailOtp = asyncHandler(async (req, res) => {
 
     try {
       await newUser.save();
+      await recordRegistrationCreditReward(newUser, now);
     } catch (err) {
       if (err?.code === 11000) {
         throw new AppError(

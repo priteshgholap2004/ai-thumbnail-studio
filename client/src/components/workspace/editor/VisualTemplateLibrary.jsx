@@ -1,13 +1,22 @@
 import { useState } from "react";
-import { Layers, Sparkles } from "lucide-react";
+import { Layers, Lock, Sparkles } from "lucide-react";
+import { useNavigate } from "react-router-dom";
 import {
   EDITOR_TEMPLATES,
   TEMPLATE_CATEGORIES,
 } from "../../../constants/editorTemplates";
 import Button from "../../ui/Button";
 import Badge from "../../ui/Badge";
+import { useAuth } from "../../../context/authStore";
+import { FEATURE_KEYS, hasFeature } from "../../../utils/entitlements";
 
 const VisualTemplateLibrary = ({ onApplyTemplate, hasBackgroundImage }) => {
+  const { user } = useAuth();
+  const navigate = useNavigate();
+  const canUsePremiumTemplates = hasFeature(
+    user,
+    FEATURE_KEYS.PREMIUM_TEMPLATES
+  );
   const [category, setCategory] = useState("All");
 
   const filtered =
@@ -43,7 +52,10 @@ const VisualTemplateLibrary = ({ onApplyTemplate, hasBackgroundImage }) => {
       </div>
 
       <div className="space-y-3">
-        {filtered.map((template) => (
+        {filtered.map((template) => {
+          const isPremium = template.tier === "premium";
+          const locked = isPremium && !canUsePremiumTemplates;
+          return (
           <div
             key={template.id}
             className="overflow-hidden rounded-lg border border-border bg-surface"
@@ -95,40 +107,53 @@ const VisualTemplateLibrary = ({ onApplyTemplate, hasBackgroundImage }) => {
                     {template.description}
                   </p>
                 </div>
-                <Badge variant="neutral" className="shrink-0">
-                  {template.layers.length} layers
+                <Badge variant={isPremium ? "info" : "neutral"} className="shrink-0">
+                  {isPremium ? "Creator" : `${template.layers.length} layers`}
                 </Badge>
               </div>
 
-              <div className="flex flex-wrap gap-1.5">
-                {hasBackgroundImage && (
+              {locked ? (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => navigate("/checkout?plan=creator")}
+                  className="w-full text-xs"
+                >
+                  <Lock size={13} strokeWidth={1.75} aria-hidden="true" />
+                  <span>Unlock with Creator</span>
+                </Button>
+              ) : (
+                <div className="flex flex-wrap gap-1.5">
+                  {hasBackgroundImage && (
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() =>
+                        onApplyTemplate(template, { preserveBackground: true })
+                      }
+                      className="flex-1 text-xs"
+                    >
+                      <Layers size={13} strokeWidth={1.75} aria-hidden="true" />
+                      <span>Overlay</span>
+                    </Button>
+                  )}
                   <Button
-                    variant="secondary"
+                    variant={hasBackgroundImage ? "ghost" : "secondary"}
                     size="sm"
                     onClick={() =>
-                      onApplyTemplate(template, { preserveBackground: true })
+                      onApplyTemplate(template, { preserveBackground: false })
                     }
                     className="flex-1 text-xs"
                   >
-                    <Layers size={13} strokeWidth={1.75} aria-hidden="true" />
-                    <span>Overlay</span>
+                    <Sparkles size={13} strokeWidth={1.75} aria-hidden="true" />
+                    <span>{hasBackgroundImage ? "Replace all" : "Apply template"}</span>
                   </Button>
-                )}
-                <Button
-                  variant={hasBackgroundImage ? "ghost" : "secondary"}
-                  size="sm"
-                  onClick={() =>
-                    onApplyTemplate(template, { preserveBackground: false })
-                  }
-                  className="flex-1 text-xs"
-                >
-                  <Sparkles size={13} strokeWidth={1.75} aria-hidden="true" />
-                  <span>{hasBackgroundImage ? "Replace all" : "Apply template"}</span>
-                </Button>
-              </div>
+                </div>
+              )}
             </div>
           </div>
-        ))}
+          );
+        })}
       </div>
     </div>
   );

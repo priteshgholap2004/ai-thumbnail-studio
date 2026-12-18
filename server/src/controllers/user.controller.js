@@ -13,13 +13,17 @@ import {
   initiateExistingUserVerification,
   registerWithOtp,
 } from "./auth.controller.js";
-
-const cookieOptions = {
-  httpOnly: true,
-  secure: process.env.NODE_ENV === "production",
-  sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
-  maxAge: 7 * 24 * 60 * 60 * 1000,
-};
+import { reconcileFreeMonthlyCredits } from "../services/credit.service.js";
+import {
+  getUserFeatureSet,
+  resolveEffectivePlanId,
+  assertUserFeature,
+  FEATURE_KEYS,
+} from "../services/entitlement.service.js";
+import {
+  getAuthCookieOptions,
+  resolvePrimaryClientUrl,
+} from "../utils/clientUrl.js";
 
 export const registerUser = registerWithOtp;
 
@@ -66,6 +70,19 @@ export const loginUser = asyncHandler(async (req, res) => {
     await initiateExistingUserVerification(req, user);
   }
 
+  if (user.accountStatus === "suspended") {
+    throw new AppError(
+      403,
+      ERROR_CODES.FORBIDDEN,
+      "Your account has been suspended. Please contact support."
+    );
+  }
+
+  const synced = await reconcileFreeMonthlyCredits(user._id).catch(() => user);
+  const effectiveUser = synced || user;
+  const effectivePlan = resolveEffectivePlanId(effectiveUser);
+  const features = Array.from(getUserFeatureSet(effectiveUser));
+
   const token = jwt.sign(
     { userId: user._id },
     process.env.JWT_SECRET,
@@ -73,32 +90,49 @@ export const loginUser = asyncHandler(async (req, res) => {
   );
 
   return res
-    .cookie("token", token, cookieOptions)
+    .cookie("token", token, getAuthCookieOptions(req))
     .status(200)
     .json({
       success: true,
       message: "Login Successful",
       user: {
         id: user.id,
+        _id: user._id,
         name: user.name,
         email: user.email,
-        credits: user.credits,
+        credits: effectiveUser.credits,
         role: user.role || "user",
+        plan: effectivePlan,
+        accountStatus: user.accountStatus || "active",
+        entitlementPeriodStart: effectiveUser.entitlementPeriodStart || null,
+        entitlementPeriodEnd: effectiveUser.entitlementPeriodEnd || null,
+        nextFreeCreditAt: effectiveUser.nextFreeCreditAt || null,
         isEmailVerified: user.isEmailVerified,
+        features,
       },
     });
 });
 
 export const getProfile = asyncHandler(async (req, res) => {
+  await reconcileFreeMonthlyCredits(req.user.userId).catch(() => null);
   const user = await User.findById(req.user.userId).select("-password");
 
   if (!user) {
     throw new AppError(404, ERROR_CODES.NOT_FOUND, "User not found");
   }
 
+  const plain = typeof user.toObject === "function" ? user.toObject() : { ...user };
+  const effectivePlan = resolveEffectivePlanId(plain);
+  const features = Array.from(getUserFeatureSet(plain));
+
   return res.status(200).json({
     success: true,
-    user,
+    user: {
+      ...plain,
+      plan: effectivePlan,
+      accountStatus: plain.accountStatus || "active",
+      features,
+    },
   });
 });
 
@@ -195,7 +229,7 @@ const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}$/;
 const SAFE_LOGO_DATA_URL_RE =
   /^data:image\/(png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=]+$/;
 
-export const updateBrandKit = asyncHandler(async (req, res) => {
+function sanitizeBrandKitPayload(rawKit = {}) {
   const {
     channelName = "",
     tagline = "",
@@ -204,7 +238,7 @@ export const updateBrandKit = asyncHandler(async (req, res) => {
     textColor = "#ffffff",
     fontFamily = "Inter, system-ui, sans-serif",
     logoDataUrl = "",
-  } = req.body || {};
+  } = rawKit;
 
   const trimmedChannel = String(channelName).trim();
   const trimmedTagline = String(tagline).trim();
@@ -256,21 +290,89 @@ export const updateBrandKit = asyncHandler(async (req, res) => {
     }
   }
 
+  return {
+    channelName: trimmedChannel,
+    tagline: trimmedTagline,
+    primaryColor,
+    accentColor,
+    textColor,
+    fontFamily: String(fontFamily || "Inter, system-ui, sans-serif").slice(
+      0,
+      100
+    ),
+    logoDataUrl: trimmedLogo,
+  };
+}
+
+function attachUserEntitlements(userDoc) {
+  const plain =
+    typeof userDoc?.toObject === "function" ? userDoc.toObject() : { ...userDoc };
+  return {
+    ...plain,
+    plan: resolveEffectivePlanId(plain),
+    accountStatus: plain.accountStatus || "active",
+    features: Array.from(getUserFeatureSet(plain)),
+  };
+}
+
+export const updateBrandKit = asyncHandler(async (req, res) => {
+  await assertUserFeature(req.user.userId, FEATURE_KEYS.BRAND_KIT);
+  const sanitizedKit = sanitizeBrandKitPayload(req.body || {});
+
+  const user = await User.findByIdAndUpdate(
+    req.user.userId,
+    { $set: { brandKit: sanitizedKit } },
+    { new: true }
+  ).select("-password");
+
+  if (!user) {
+    throw new AppError(404, ERROR_CODES.NOT_FOUND, "User not found");
+  }
+
+  return res.status(200).json({
+    success: true,
+    message: "Brand kit saved.",
+    user: attachUserEntitlements(user),
+  });
+});
+
+export const updateBrandKits = asyncHandler(async (req, res) => {
+  await assertUserFeature(req.user.userId, FEATURE_KEYS.MULTIPLE_BRAND_KITS);
+
+  const rawList = Array.isArray(req.body?.brandKits) ? req.body.brandKits : null;
+  if (!rawList || rawList.length === 0) {
+    throw new AppError(
+      400,
+      ERROR_CODES.VALIDATION_ERROR,
+      "Provide between 1 and 5 brand kits."
+    );
+  }
+  if (rawList.length > 5) {
+    throw new AppError(
+      400,
+      ERROR_CODES.VALIDATION_ERROR,
+      "Pro plans support up to 5 channel brand kits."
+    );
+  }
+
+  const sanitizedList = rawList.map((kit, idx) => ({
+    id: String(kit?.id || `kit_${idx + 1}`).slice(0, 48),
+    ...sanitizeBrandKitPayload(kit),
+  }));
+
   const user = await User.findByIdAndUpdate(
     req.user.userId,
     {
       $set: {
+        brandKits: sanitizedList,
         brandKit: {
-          channelName: trimmedChannel,
-          tagline: trimmedTagline,
-          primaryColor,
-          accentColor,
-          textColor,
-          fontFamily: String(fontFamily || "Inter, system-ui, sans-serif").slice(
-            0,
-            100
-          ),
-          logoDataUrl: trimmedLogo,
+          channelName: sanitizedList[0].channelName,
+          tagline: sanitizedList[0].tagline,
+          primaryColor: sanitizedList[0].primaryColor,
+          accentColor: sanitizedList[0].accentColor,
+          textColor: sanitizedList[0].textColor,
+          fontFamily: sanitizedList[0].fontFamily,
+          logoDataUrl: sanitizedList[0].logoDataUrl,
         },
       },
     },
@@ -283,18 +385,14 @@ export const updateBrandKit = asyncHandler(async (req, res) => {
 
   return res.status(200).json({
     success: true,
-    message: "Brand kit saved.",
-    user,
+    message: "Channel brand kits saved.",
+    user: attachUserEntitlements(user),
   });
 });
 
-export const logoutUser = (_req, res) => {
+export const logoutUser = (req, res) => {
   return res
-    .clearCookie("token", {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
-    })
+    .clearCookie("token", getAuthCookieOptions(req, { includeMaxAge: false }))
     .status(200)
     .json({
       success: true,
@@ -336,7 +434,8 @@ export const forgotPassword = asyncHandler(async (req, res) => {
 
   await user.save();
 
-  const resetUrl = `${process.env.CLIENT_URL}/reset-password/${resetToken}`;
+  const clientBase = resolvePrimaryClientUrl(req);
+  const resetUrl = `${clientBase}/reset-password/${resetToken}`;
 
   try {
     await sendEmail({

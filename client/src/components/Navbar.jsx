@@ -7,10 +7,11 @@ import Button from "./ui/Button";
 import { useAuth } from "../context/authStore";
 
 const navLinks = [
-  { label: "Features", href: "#features" },
-  { label: "Examples", href: "#examples" },
-  { label: "How it works", href: "#how-it-works" },
-  { label: "Roadmap", href: "#roadmap" },
+  { label: "Features", href: "/#features" },
+  { label: "Examples", href: "/#examples" },
+  { label: "How it works", href: "/#how-it-works" },
+  { label: "Pricing", to: "/pricing" },
+  { label: "Roadmap", href: "/#roadmap" },
 ];
 
 const Navbar = () => {
@@ -60,15 +61,25 @@ const Navbar = () => {
           aria-label="Primary"
           className="hidden items-center gap-7 text-[13px] font-medium text-muted-foreground md:flex"
         >
-          {navLinks.map((item) => (
-            <a
-              key={item.href}
-              href={item.href}
-              className="transition-colors duration-[var(--duration-fast)] hover:text-foreground"
-            >
-              {item.label}
-            </a>
-          ))}
+          {navLinks.map((item) =>
+            item.to ? (
+              <Link
+                key={item.to}
+                to={item.to}
+                className="transition-colors duration-[var(--duration-fast)] hover:text-foreground"
+              >
+                {item.label}
+              </Link>
+            ) : (
+              <a
+                key={item.href}
+                href={item.href}
+                className="transition-colors duration-[var(--duration-fast)] hover:text-foreground"
+              >
+                {item.label}
+              </a>
+            )
+          )}
         </nav>
 
         <div className="hidden items-center gap-2 md:flex">
@@ -119,16 +130,27 @@ const Navbar = () => {
             aria-label="Mobile primary"
             className="mx-auto flex max-w-[1200px] flex-col gap-1 px-4 py-4"
           >
-            {navLinks.map((item) => (
-              <a
-                key={item.href}
-                href={item.href}
-                onClick={closeMenu}
-                className="flex min-h-[44px] items-center rounded-[var(--radius-md)] px-3 text-sm font-medium text-muted-foreground transition-colors hover:bg-surface-hover hover:text-foreground"
-              >
-                {item.label}
-              </a>
-            ))}
+            {navLinks.map((item) =>
+              item.to ? (
+                <Link
+                  key={item.to}
+                  to={item.to}
+                  onClick={closeMenu}
+                  className="flex min-h-[44px] items-center rounded-[var(--radius-md)] px-3 text-sm font-medium text-muted-foreground transition-colors hover:bg-surface-hover hover:text-foreground"
+                >
+                  {item.label}
+                </Link>
+              ) : (
+                <a
+                  key={item.href}
+                  href={item.href}
+                  onClick={closeMenu}
+                  className="flex min-h-[44px] items-center rounded-[var(--radius-md)] px-3 text-sm font-medium text-muted-foreground transition-colors hover:bg-surface-hover hover:text-foreground"
+                >
+                  {item.label}
+                </a>
+              )
+            )}
 
             <div className="mt-3 flex flex-col gap-2 border-t border-border pt-4">
               {user ? (

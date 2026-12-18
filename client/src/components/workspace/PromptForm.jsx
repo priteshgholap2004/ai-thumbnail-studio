@@ -1,12 +1,14 @@
 import { useEffect, useState } from "react";
 import { Sparkles, AlertCircle } from "lucide-react";
 import toast from "react-hot-toast";
+import { useNavigate } from "react-router-dom";
 import { useThumbnail } from "../../context/thumbnailStore";
 import { useAuth } from "../../context/authStore";
 import TemplatesBar from "./TemplatesBar";
 import Card from "../ui/Card";
 import Button from "../ui/Button";
 import { Textarea } from "../ui/Input";
+import InsufficientCreditsModal from "../shared/InsufficientCreditsModal";
 import { normalizeApiError } from "../../utils/errorNormalizer";
 
 const STYLES = [
@@ -54,7 +56,9 @@ const PromptForm = () => {
   } = useThumbnail();
 
   const { user, checkAuth } = useAuth();
+  const navigate = useNavigate();
   const [promptError, setPromptError] = useState("");
+  const [creditsModalOpen, setCreditsModalOpen] = useState(false);
   const hasEnoughCredits = Boolean(user && user.credits >= CREDIT_COST);
 
   useEffect(() => {
@@ -89,6 +93,7 @@ const PromptForm = () => {
     }
 
     if (!hasEnoughCredits) {
+      setCreditsModalOpen(true);
       return;
     }
 
@@ -103,6 +108,9 @@ const PromptForm = () => {
       // Sync credits/history if timeout or network drop may have completed server-side
       if (normalized.mayHaveCompletedOnServer) {
         await Promise.allSettled([checkAuth(), fetchHistory()]);
+      }
+      if (normalized.code === "INSUFFICIENT_CREDITS") {
+        setCreditsModalOpen(true);
       }
       // Inline error is rendered in PreviewPanel (no duplicate toast)
     }
@@ -204,12 +212,21 @@ const PromptForm = () => {
         {!hasEnoughCredits && user && (
           <div
             role="status"
-            className="flex items-start gap-2 rounded-[var(--radius-md)] border border-warning/30 bg-warning-bg px-3 py-2.5 text-xs text-warning"
+            className="flex items-start justify-between gap-2 rounded-[var(--radius-md)] border border-warning/30 bg-warning-bg px-3 py-2.5 text-xs text-warning"
           >
-            <AlertCircle size={15} strokeWidth={1.75} className="mt-0.5 shrink-0" aria-hidden="true" />
-            <span>
-              You have {user.credits} credits remaining. Each thumbnail generation requires {CREDIT_COST} credits.
-            </span>
+            <div className="flex items-start gap-2">
+              <AlertCircle size={15} strokeWidth={1.75} className="mt-0.5 shrink-0" aria-hidden="true" />
+              <span>
+                You have {user.credits} credits remaining. Each thumbnail generation requires {CREDIT_COST} credits.
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setCreditsModalOpen(true)}
+              className="shrink-0 font-semibold underline underline-offset-2 cursor-pointer"
+            >
+              Options
+            </button>
           </div>
         )}
 
@@ -217,7 +234,6 @@ const PromptForm = () => {
           <Button
             type="submit"
             loading={thumbnailLoading}
-            disabled={!hasEnoughCredits}
             className="w-full"
           >
             {!thumbnailLoading && (
@@ -227,7 +243,7 @@ const PromptForm = () => {
               {thumbnailLoading
                 ? "Generating thumbnail…"
                 : !hasEnoughCredits
-                ? "Not enough credits"
+                ? "View upgrade options"
                 : "Generate thumbnail"}
             </span>
           </Button>
@@ -237,6 +253,16 @@ const PromptForm = () => {
           </p>
         </div>
       </form>
+
+      <InsufficientCreditsModal
+        open={creditsModalOpen}
+        onClose={() => setCreditsModalOpen(false)}
+        currentBalance={user?.credits ?? 0}
+        requiredCredits={CREDIT_COST}
+        userPlan={user?.plan || "free"}
+        nextRenewalDate={user?.entitlementPeriodEnd || user?.nextFreeCreditAt}
+        onOpenBilling={() => navigate("/workspace?section=billing")}
+      />
     </Card>
   );
 };

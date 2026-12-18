@@ -4,13 +4,21 @@ import toast from "react-hot-toast";
 import AssistantCard from "./AssistantCard";
 import Button from "../../ui/Button";
 import { AssistantSkeleton, EmptyState, ErrorState } from "../../shared/States";
+import UpgradeFeatureGate from "../../shared/UpgradeFeatureGate";
+import { useAuth } from "../../../context/authStore";
 import { useCreator } from "../../../context/creatorStore";
 import { useThumbnail } from "../../../context/thumbnailStore";
+import { FEATURE_KEYS, hasFeature } from "../../../utils/entitlements";
 
 const EMPTY_PROMPT_ERROR = "Please enter a video topic or prompt first.";
 
 const ContentPackageGenerator = () => {
+  const { user } = useAuth();
   const { prompt } = useThumbnail();
+  const canUseFullPackage = hasFeature(
+    user,
+    FEATURE_KEYS.ADVANCED_CREATOR_ASSISTANT
+  );
   const {
     contentPackage,
     packageLoading,
@@ -72,6 +80,10 @@ const ContentPackageGenerator = () => {
       toast.error("Could not copy content package.");
     }
   };
+
+  if (!canUseFullPackage) {
+    return <UpgradeFeatureGate featureKey={FEATURE_KEYS.ADVANCED_CREATOR_ASSISTANT} />;
+  }
 
   return (
     <AssistantCard

@@ -6,6 +6,7 @@ import {
   generateTags,
   generateEnhancedPrompt,
   generateContentPackage,
+  generateBatchTitles,
 } from "../controllers/creator.controller.js";
 
 const router = express.Router();
@@ -17,5 +18,6 @@ router.post("/description", generateDescription);
 router.post("/tags", generateTags);
 router.post("/enhance-prompt", generateEnhancedPrompt);
 router.post("/package", generateContentPackage);
+router.post("/batch-titles", generateBatchTitles);
 
 export default router;

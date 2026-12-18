@@ -7,7 +7,7 @@ export const generateTitles = async (prompt) => {
     {
       prompt,
     },
-    { timeout: 35000 }
+    { timeout: 25000 }
   );
 
   return response.data;
@@ -20,7 +20,7 @@ export const generateDescription = async (prompt) => {
     {
       prompt,
     },
-    { timeout: 35000 }
+    { timeout: 25000 }
   );
 
   return response.data;
@@ -33,7 +33,7 @@ export const generateTags = async (prompt) => {
     {
       prompt,
     },
-    { timeout: 35000 }
+    { timeout: 25000 }
   );
 
   return response.data;
@@ -46,7 +46,7 @@ export const generateContentPackage = async (prompt) => {
     {
       prompt,
     },
-    { timeout: 40000 }
+    { timeout: 28000 }
   );
 
   return response.data;

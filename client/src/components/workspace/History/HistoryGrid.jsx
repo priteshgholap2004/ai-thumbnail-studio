@@ -2,7 +2,9 @@ import { useState, useEffect } from "react";
 import {
   CheckSquare,
   Columns2,
+  Download,
   ImageIcon,
+  Lock,
   Search,
   Star,
   Trash2,
@@ -17,8 +19,10 @@ import FilterBar from "./FilterBar";
 import { useThumbnail } from "../../../context/thumbnailStore";
 import { useAuth } from "../../../context/authStore";
 import { EmptyState, ErrorState, Skeleton } from "../../shared/States";
+import UpgradeFeatureGate from "../../shared/UpgradeFeatureGate";
 import Button from "../../ui/Button";
 import { normalizeApiError } from "../../../utils/errorNormalizer";
+import { FEATURE_KEYS, hasFeature } from "../../../utils/entitlements";
 
 const HistoryGrid = ({ onEditPrompt }) => {
   const {
@@ -35,6 +39,10 @@ const HistoryGrid = ({ onEditPrompt }) => {
   } = useThumbnail();
 
   const { user, checkAuth } = useAuth();
+  const canCompare = hasFeature(user, FEATURE_KEYS.THUMBNAIL_COMPARISON);
+  const canBulkExport = hasFeature(user, FEATURE_KEYS.BULK_EXPORT);
+  const [lockedGateFeature, setLockedGateFeature] = useState(null);
+  const [bulkExporting, setBulkExporting] = useState(false);
 
   const [selectedImage, setSelectedImage] = useState(null);
   const [search, setSearch] = useState("");
@@ -194,6 +202,24 @@ const HistoryGrid = ({ onEditPrompt }) => {
     }
   };
 
+  const handleBulkExport = async () => {
+    if (!canBulkExport) {
+      setLockedGateFeature(FEATURE_KEYS.BULK_EXPORT);
+      return;
+    }
+    if (selectedIds.length === 0 || bulkExporting) return;
+    try {
+      setBulkExporting(true);
+      const selectedItems = history.filter((item) => selectedIds.includes(item._id));
+      for (const item of selectedItems) {
+        await downloadImage(item);
+      }
+      toast.success(`Exported ${selectedItems.length} thumbnail(s).`);
+    } finally {
+      setBulkExporting(false);
+    }
+  };
+
   const compareIds =
     selectedIds.length >= 2
       ? selectedIds.slice(0, 2)
@@ -263,9 +289,19 @@ const HistoryGrid = ({ onEditPrompt }) => {
               <Button
                 variant="secondary"
                 size="sm"
-                onClick={() => setCompareOpen(true)}
+                onClick={() => {
+                  if (!canCompare) {
+                    setLockedGateFeature(FEATURE_KEYS.THUMBNAIL_COMPARISON);
+                    return;
+                  }
+                  setCompareOpen(true);
+                }}
               >
-                <Columns2 size={14} strokeWidth={1.75} aria-hidden="true" />
+                {canCompare ? (
+                  <Columns2 size={14} strokeWidth={1.75} aria-hidden="true" />
+                ) : (
+                  <Lock size={13} strokeWidth={1.75} aria-hidden="true" />
+                )}
                 <span>
                   Compare{selectedIds.length === 2 ? " selected (2)" : ""}
                 </span>
@@ -287,15 +323,30 @@ const HistoryGrid = ({ onEditPrompt }) => {
             )}
 
             {selectMode && selectedIds.length > 0 && (
-              <Button
-                variant="danger"
-                size="sm"
-                loading={bulkDeleting}
-                onClick={handleBulkDelete}
-              >
-                <Trash2 size={14} strokeWidth={1.75} aria-hidden="true" />
-                <span>Delete ({selectedIds.length})</span>
-              </Button>
+              <>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  loading={bulkExporting}
+                  onClick={handleBulkExport}
+                >
+                  {canBulkExport ? (
+                    <Download size={14} strokeWidth={1.75} aria-hidden="true" />
+                  ) : (
+                    <Lock size={13} strokeWidth={1.75} aria-hidden="true" />
+                  )}
+                  <span>Export ({selectedIds.length})</span>
+                </Button>
+                <Button
+                  variant="danger"
+                  size="sm"
+                  loading={bulkDeleting}
+                  onClick={handleBulkDelete}
+                >
+                  <Trash2 size={14} strokeWidth={1.75} aria-hidden="true" />
+                  <span>Delete ({selectedIds.length})</span>
+                </Button>
+              </>
             )}
           </div>
         </div>
@@ -306,6 +357,10 @@ const HistoryGrid = ({ onEditPrompt }) => {
             selected={selectedStyle}
             onSelect={setSelectedStyle}
           />
+        )}
+
+        {lockedGateFeature && (
+          <UpgradeFeatureGate featureKey={lockedGateFeature} compact />
         )}
       </div>
 
