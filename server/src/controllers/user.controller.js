@@ -441,6 +441,16 @@ export const forgotPassword = asyncHandler(async (req, res) => {
     await sendEmail({
       to: user.email,
       subject: "Reset Your Password",
+      text: [
+        `Hello ${user.name},`,
+        "",
+        "Use the link below to reset your PNG Studios password:",
+        resetUrl,
+        "",
+        "This link expires in 15 minutes.",
+        "",
+        "If you did not request a password reset, please ignore this email.",
+      ].join("\n"),
       html: `
         <h2>Reset Your Password</h2>
         <p>Hello ${user.name},</p>

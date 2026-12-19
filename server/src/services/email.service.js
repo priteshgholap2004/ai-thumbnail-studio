@@ -1,22 +1,26 @@
-import nodemailer from "nodemailer";
 import { AppError } from "../utils/AppError.js";
 import { ERROR_CODES } from "../utils/errorCodes.js";
 import { resolvePrimaryClientUrl } from "../utils/clientUrl.js";
 
-const GMAIL_SMTP_CONFIG = Object.freeze({
-  host: "smtp.gmail.com",
-  port: 465,
-  secure: true,
-  connectionTimeout: 10000,
-  greetingTimeout: 10000,
-  socketTimeout: 15000,
-});
+const REQUEST_TIMEOUT_MS = 15000;
 
-function getSmtpCredentials() {
-  const user = process.env.SMTP_USER?.trim();
-  const pass = process.env.SMTP_PASS?.trim();
+function getGoogleScriptConfig() {
+  const provider = String(process.env.EMAIL_PROVIDER || "google_apps_script")
+    .trim()
+    .toLowerCase();
 
-  if (!user || !pass) {
+  if (provider !== "google_apps_script") {
+    throw new AppError(
+      503,
+      ERROR_CODES.EMAIL_SERVICE_ERROR,
+      "Email service provider is not supported on this server."
+    );
+  }
+
+  const url = process.env.GOOGLE_SCRIPT_URL?.trim();
+  const secret = process.env.GOOGLE_SCRIPT_SECRET?.trim();
+
+  if (!url || !secret) {
     throw new AppError(
       503,
       ERROR_CODES.EMAIL_SERVICE_ERROR,
@@ -24,85 +28,64 @@ function getSmtpCredentials() {
     );
   }
 
-  return { user, pass };
+  let parsed;
+  try {
+    parsed = new URL(url);
+  } catch {
+    throw new AppError(
+      503,
+      ERROR_CODES.EMAIL_SERVICE_ERROR,
+      "Email service is currently unavailable."
+    );
+  }
+
+  if (parsed.protocol !== "https:") {
+    throw new AppError(
+      503,
+      ERROR_CODES.EMAIL_SERVICE_ERROR,
+      "Email service is currently unavailable."
+    );
+  }
+
+  return { url: parsed.toString(), secret };
 }
 
-export function getFromAddress() {
-  const { user } = getSmtpCredentials();
-  return {
-    name: "PNG Studios",
-    address: user,
-  };
-}
-
-export function createSmtpTransporter() {
-  const { user, pass } = getSmtpCredentials();
-  return nodemailer.createTransport({
-    ...GMAIL_SMTP_CONFIG,
-    auth: {
-      user,
-      pass,
-    },
-  });
-}
-
-function mapSmtpError(error) {
-  const code = String(error?.code || "").toUpperCase();
-  const responseCode = Number(error?.responseCode) || 0;
-  const msg = String(error?.message || error?.response || "");
+function classifyScriptFailure({ status = 0, message = "", cause = undefined }) {
+  const msg = String(message || "");
 
   if (
-    responseCode === 535 ||
-    responseCode === 534 ||
-    code === "EAUTH" ||
-    /invalid login|username and password not accepted|application-specific password/i.test(
+    status === 429 ||
+    /service invoked too many times|daily.*quota|quota.*exceed|limit exceeded|too many.*email|rate.?limit/i.test(
       msg
     )
   ) {
     return new AppError(
-      502,
-      ERROR_CODES.EMAIL_SERVICE_ERROR,
-      "Email service authentication failed. Check Gmail SMTP credentials.",
-      { cause: error }
-    );
-  }
-
-  if (
-    responseCode === 421 ||
-    responseCode === 450 ||
-    responseCode === 451 ||
-    /daily user sending quota|too many|rate.?limit/i.test(msg)
-  ) {
-    return new AppError(
       429,
       ERROR_CODES.RATE_LIMITED,
-      "Email provider rate limit reached. Please wait a moment and try again.",
-      { cause: error }
+      "Daily email sending limit reached. Please try again later.",
+      { cause }
     );
   }
 
   if (
-    code === "ETIMEDOUT" ||
-    code === "ESOCKET" ||
-    code === "ECONNREFUSED" ||
-    code === "ECONNRESET" ||
-    code === "ENOTFOUND" ||
-    /timeout|timed out/i.test(msg)
+    status === 401 ||
+    status === 403 ||
+    /unauthorized|invalid secret|forbidden|access denied/i.test(msg)
   ) {
     return new AppError(
-      503,
+      502,
       ERROR_CODES.EMAIL_SERVICE_ERROR,
-      "Email service timed out or could not connect. Please try again shortly.",
-      { cause: error }
+      "Email service authentication failed. Check server email configuration.",
+      { cause }
     );
   }
 
-  if (responseCode === 550 || responseCode === 553 || /recipient|mailbox|invalid address/i.test(msg)) {
+  if (/invalid email|invalid recipient|recipient|bad address|mailbox/i.test(msg)) {
     return new AppError(
       400,
       ERROR_CODES.VALIDATION_ERROR,
       "Unable to deliver email to the provided address. Please check the email and try again.",
-      { cause: error }
+      { cause }
     );
   }
 
@@ -110,33 +93,114 @@ function mapSmtpError(error) {
     502,
     ERROR_CODES.EMAIL_SERVICE_ERROR,
     "Email delivery failed. Please try again shortly.",
-    { cause: error }
+    { cause }
   );
 }
 
 export const sendEmail = async ({ to, subject, html, text }) => {
-  const transporter = createSmtpTransporter();
-  const from = getFromAddress();
+  const { url, secret } = getGoogleScriptConfig();
+  const recipient = String(to || "").trim();
+  const emailSubject = String(subject || "").trim();
+  const htmlBody = typeof html === "string" ? html : "";
+  const textBody = typeof text === "string" ? text : "";
 
+  if (!recipient || !emailSubject || (!htmlBody && !textBody)) {
+    throw new AppError(
+      400,
+      ERROR_CODES.VALIDATION_ERROR,
+      "Email recipient, subject, and message content are required."
+    );
+  }
+
+  let response;
   try {
-    const info = await transporter.sendMail({
-      from,
-      to,
-      subject,
-      html,
-      ...(text ? { text } : {}),
+    response = await fetch(url, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json",
+      },
+      redirect: "follow",
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      body: JSON.stringify({
+        secret,
+        to: recipient,
+        subject: emailSubject,
+        text: textBody,
+        html: htmlBody,
+      }),
     });
-    return info;
   } catch (error) {
-    if (error instanceof AppError) {
-      throw error;
+    const code = String(error?.code || error?.cause?.code || "").toUpperCase();
+    const name = String(error?.name || "");
+    if (
+      name === "TimeoutError" ||
+      name === "AbortError" ||
+      code === "ETIMEDOUT" ||
+      code === "ECONNREFUSED" ||
+      code === "ECONNRESET" ||
+      code === "ENOTFOUND" ||
+      /fetch failed|timeout|timed out|aborted/i.test(String(error?.message || ""))
+    ) {
+      throw new AppError(
+        503,
+        ERROR_CODES.EMAIL_SERVICE_ERROR,
+        "Email service timed out or could not connect. Please try again shortly.",
+        { cause: error }
+      );
     }
-    throw mapSmtpError(error);
-  } finally {
-    if (typeof transporter.close === "function") {
-      transporter.close();
+    throw new AppError(
+      502,
+      ERROR_CODES.EMAIL_SERVICE_ERROR,
+      "Email delivery failed. Please try again shortly.",
+      { cause: error }
+    );
+  }
+
+  const rawBody = await response.text().catch(() => "");
+  let payload = null;
+  if (rawBody) {
+    try {
+      payload = JSON.parse(rawBody);
+    } catch {
+      payload = null;
     }
   }
+
+  if (!response.ok) {
+    const remoteMessage =
+      typeof payload?.error === "string"
+        ? payload.error
+        : typeof payload?.message === "string"
+          ? payload.message
+          : rawBody.slice(0, 300);
+    throw classifyScriptFailure({
+      status: response.status,
+      message: remoteMessage,
+    });
+  }
+
+  if (!payload || typeof payload !== "object") {
+    throw classifyScriptFailure({
+      status: response.status,
+      message: "Non-JSON response from email script",
+    });
+  }
+
+  if (payload.success !== true) {
+    const remoteMessage =
+      typeof payload.error === "string"
+        ? payload.error
+        : typeof payload.message === "string"
+          ? payload.message
+          : "";
+    throw classifyScriptFailure({
+      status: response.status,
+      message: remoteMessage,
+    });
+  }
+
+  return payload;
 };
 
 export const buildVerificationEmailTemplate = ({

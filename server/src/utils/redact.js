@@ -1,5 +1,5 @@
 const SENSITIVE_KEY_PATTERN =
-  /pass(word)?|confirm|token|secret|cookie|authorization|api[_-]?key|credential|mongodb_uri|smtp|cloudinary|hf_api|groq|cloudflare|account_?id/i;
+  /pass(word)?|confirm|token|secret|cookie|authorization|api[_-]?key|credential|mongodb_uri|smtp|google_script|cloudinary|hf_api|groq|cloudflare|account_?id/i;
 
 export function redactString(input) {
   if (typeof input !== "string") return input;
